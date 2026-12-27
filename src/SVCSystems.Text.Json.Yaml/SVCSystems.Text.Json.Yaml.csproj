@@ -4,7 +4,6 @@
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <PackageId>SVCSystems.Text.Json.Yaml</PackageId>
     <RootNamespace>SVCSystems.Text.Json.Yaml</RootNamespace>
-    <Version>1.0.0</Version>
     <Description>YAML serialization and deserialization for .NET using System.Text.Json serialization infrastructure.</Description>
     <PackageTags>yaml;json;system.text.json;serializer;yamldotnet;aot;source-generator</PackageTags>
     <Authors>SVCSystems</Authors>
