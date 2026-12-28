@@ -200,17 +200,17 @@ public partial class YamlSerializerOptionsTests
     }
 
     [Fact]
-    public void ClonePreservesMergeAndDuplicateKeyOptions()
+    public void ClonePreservesCompatibilityAndDuplicateKeyOptions()
     {
         var options = new YamlSerializerOptions
         {
-            ResolveMergeKeys = true,
+            Compatibility = YamlCompatibility.Kubernetes,
             DuplicateKeyHandling = YamlDuplicateKeyHandling.LastWins,
         };
 
         var clone = options.Clone();
 
-        clone.ResolveMergeKeys.ShouldBeTrue();
+        clone.Compatibility.ShouldBe(YamlCompatibility.Kubernetes);
         clone.DuplicateKeyHandling.ShouldBe(YamlDuplicateKeyHandling.LastWins);
     }
 
@@ -222,19 +222,21 @@ public partial class YamlSerializerOptionsTests
 
         yaml.ShouldContain("\"<<\": literal");
         var roundTrip = YamlSerializer.Deserialize(yaml, OptionsJsonContext.Default.DictionaryStringString,
-            new YamlSerializerOptions { ResolveMergeKeys = true });
+            new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes });
         roundTrip!["<<"].ShouldBe("literal");
     }
 
     [Fact]
-    public void UndefinedScalarSchemaIsRejected()
+    public void UndefinedProfilesAndScalarSchemasAreRejected()
     {
+        Should.Throw<ArgumentOutOfRangeException>(() => new YamlSerializerOptions { Compatibility = (YamlCompatibility)99 });
         Should.Throw<ArgumentOutOfRangeException>(() => new YamlSerializerOptions { ScalarSchema = (YamlScalarSchema)99 });
     }
 
     [Fact]
     public void CoreScalarSchemaIsTheDefault()
     {
+        new YamlSerializerOptions().Compatibility.ShouldBe(YamlCompatibility.Yaml12);
         new YamlSerializerOptions().ScalarSchema.ShouldBe(YamlScalarSchema.Core);
         new YamlSerializerOptions().IndentSize.ShouldBe(2);
         new YamlSerializerOptions().EmitDocumentStart.ShouldBeFalse();

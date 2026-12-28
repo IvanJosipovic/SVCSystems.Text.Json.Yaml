@@ -6,8 +6,7 @@ using SVCSystems.Text.Json.Yaml;
 namespace YamlBenchmarks;
 
 /// <summary>
-/// Phase 7 completion benchmarks (docs/phase-7-completion-plan.md): the
-/// <see cref="IBufferWriter{T}"/> serialize sinks and the UTF-8 byte deserialization APIs,
+/// Benchmarks the <see cref="IBufferWriter{T}"/> serialize sinks and UTF-8 byte deserialization APIs,
 /// compared against the string overloads, for the small document and the 64 KB large-scalar
 /// sentinel.
 /// </summary>

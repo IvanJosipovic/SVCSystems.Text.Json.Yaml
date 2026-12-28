@@ -67,7 +67,7 @@ internal sealed class AliasExpandingParser(IParser inner, long maxExpansionEvent
             if (buffer.Count > maxExpansionEvents - _replayedEvents - _pending.Count)
             {
                 throw new YamlException(alias.Start, alias.End,
-                    $"The YAML document exceeds the alias expansion limit of {maxExpansionEvents} events. Adjust {nameof(YamlSerializerOptions)}.{nameof(YamlSerializerOptions.MaxAliasExpansionEvents)} or reduce alias usage.");
+                    $"The YAML document exceeds the safe alias expansion limit of {maxExpansionEvents} events. Reduce alias usage.");
             }
 
             foreach (var buffered in buffer)
@@ -97,7 +97,7 @@ internal sealed class AliasExpandingParser(IParser inner, long maxExpansionEvent
             if (_replayedEvents > maxExpansionEvents)
             {
                 throw new YamlException(
-                    $"The YAML document exceeds the alias expansion limit of {maxExpansionEvents} events. Adjust {nameof(YamlSerializerOptions)}.{nameof(YamlSerializerOptions.MaxAliasExpansionEvents)} or reduce alias usage.");
+                    $"The YAML document exceeds the safe alias expansion limit of {maxExpansionEvents} events. Reduce alias usage.");
             }
 
             return (_pending.Dequeue(), true);

@@ -9,8 +9,7 @@ using YamlDotNet.Core;
 namespace SVCSystems.Text.Json.Yaml.Tests;
 
 /// <summary>
-/// Tests for the phase 7 completion plan (docs/phase-7-completion-plan.md): the
-/// <see cref="SequenceTextReader"/> and <see cref="Utf8BufferTextWriter"/> adapters and the
+/// Tests for the <see cref="SequenceTextReader"/> and <see cref="Utf8BufferTextWriter"/> adapters and the
 /// public <c>IBufferWriter</c> sink and UTF-8 byte deserialization APIs.
 /// </summary>
 public partial class BufferApiTests
@@ -495,7 +494,7 @@ public partial class BufferApiTests
     {
         const string yaml = "---\nName: Jane\n---\nName: John\n";
 
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize(Utf8(yaml), TypeInfo(x => x.Person)))
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize(Utf8(yaml), TypeInfo(x => x.Person)))
             .Message.ShouldContain("Multiple YAML documents");
     }
 
@@ -504,8 +503,8 @@ public partial class BufferApiTests
     {
         const string yaml = "Name: [unclosed";
 
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize(Utf8(yaml), TypeInfo(x => x.Person)));
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize(yaml, TypeInfo(x => x.Person)));
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize(Utf8(yaml), TypeInfo(x => x.Person)));
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize(yaml, TypeInfo(x => x.Person)));
     }
 
     [Fact]
@@ -744,7 +743,97 @@ public partial class BufferApiTests
             YamlSerializer.DeserializeAsync<Person>(input, CamelCase, null, new CancellationToken(true)).GetAwaiter().GetResult());
     }
 
+    [Fact]
+    public async Task ExplicitContractOverloadsPreserveOptionsAndCancellation()
+    {
+        var person = new Person { Name = "Jane", Age = 42 };
+        var contract = BufferJsonContext.Default.Person;
+        var yamlOptions = new YamlSerializerOptions { EmitDocumentStart = true };
+        var yaml = YamlSerializer.Serialize(person, contract, yamlOptions);
+        yaml.ShouldStartWith("---");
+        YamlSerializer.Deserialize(yaml, contract)!.Name.ShouldBe("Jane");
+
+        using var output = new MemoryStream();
+        await YamlSerializer.SerializeAsync(output, person, contract, yamlOptions);
+        output.Position = 0;
+        (await YamlSerializer.DeserializeAsync(output, contract))!.Age.ShouldBe(42);
+
+        using var cancelledOutput = new MemoryStream();
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            YamlSerializer.SerializeAsync(cancelledOutput, person, contract, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task ExplicitReflectionOverloadsPreserveOptionsAndCancellation()
+    {
+        ReflectionOnlyTests.SkipWhenReflectionUnavailable();
+
+        var person = new Person { Name = "Jane", Age = 42 };
+        using var output = new MemoryStream();
+        await YamlSerializer.SerializeAsync(output, person, CamelCase);
+        output.Position = 0;
+        (await YamlSerializer.DeserializeAsync<Person>(output, CamelCase))!.Name.ShouldBe("Jane");
+
+        using var cancelledOutput = new MemoryStream();
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            YamlSerializer.SerializeAsync(cancelledOutput, person, CamelCase, new CancellationToken(true)));
+    }
+
     #endregion
+
+    [Fact]
+    public async Task AsyncDeserializeCancelsDuringYamlConversion()
+    {
+        const int itemCount = 50_000;
+        var yaml = string.Join("\n", Enumerable.Range(0, itemCount).Select(i => $"- item: {i}"));
+        using var stream = new MemoryStream(Utf8(yaml));
+        var cts = new CancellationTokenSource();
+        cts.CancelAfter(TimeSpan.FromMilliseconds(1));
+
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            YamlSerializer.DeserializeAsync(stream, TypeInfo(x => x.JsonElement), null, cts.Token));
+    }
+
+    private sealed class PartialReadStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, 3));
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => base.ReadAsync(buffer[..Math.Min(buffer.Length, 3)], cancellationToken);
+    }
+
+    private sealed class ThrowingReadStream : MemoryStream
+    {
+        public ThrowingReadStream(byte[] bytes) : base(bytes) { }
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("read failure");
+    }
+
+    private sealed class ThrowingWriteStream : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("write failure");
+    }
+
+    [Fact]
+    public async Task StreamIoFailuresPropagate()
+    {
+        using var read = new ThrowingReadStream(Utf8("---\nName: John\n"));
+        await Should.ThrowAsync<IOException>(() =>
+            YamlSerializer.DeserializeDocumentsAsync(read, TypeInfo(x => x.Person)));
+
+        using var write = new ThrowingWriteStream();
+        await Should.ThrowAsync<IOException>(() =>
+            YamlSerializer.SerializeDocumentsAsync(write, new[] { new Person { Name = "John" } }, TypeInfo(x => x.Person)));
+        write.CanWrite.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task AsyncMultiDocumentDeserializationHandlesPartialReads()
+    {
+        var bytes = Utf8("---\nName: John\nAge: 30\n---\nName: Jane\nAge: 42\n");
+        using var stream = new PartialReadStream(bytes);
+        var result = await YamlSerializer.DeserializeDocumentsAsync(stream, TypeInfo(x => x.Person));
+        result.Count.ShouldBe(2);
+        result[1]!.Name.ShouldBe("Jane");
+    }
 
     #region Path equivalence corpus
 

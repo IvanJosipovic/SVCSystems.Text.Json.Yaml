@@ -17,12 +17,16 @@ internal enum JsonScalarKind
     Boolean,
     Integer,
     Float,
+    BinaryString,
 }
 
 /// <summary>Resolves YAML scalars for the YAML 1.2.2 Core and JSON schemas.</summary>
 internal static class JsonScalarResolver
 {
-    public static JsonScalarKind ResolveImplicit(Scalar scalar, YamlScalarSchema schema)
+    public static JsonScalarKind ResolveImplicit(
+        Scalar scalar,
+        YamlScalarSchema schema,
+        YamlCompatibility compatibility = YamlCompatibility.Yaml12)
     {
         if (scalar.Style != ScalarStyle.Plain)
         {
@@ -36,12 +40,12 @@ internal static class JsonScalarResolver
             return JsonScalarKind.Null;
         }
 
-        if (TryResolveBoolean(value, schema, out _))
+        if (TryResolveBoolean(value, schema, compatibility, out _))
         {
             return JsonScalarKind.Boolean;
         }
 
-        if (IsIntegerScalar(value, schema))
+        if (IsIntegerScalar(value, schema, compatibility))
         {
             return JsonScalarKind.Integer;
         }
@@ -61,7 +65,11 @@ internal static class JsonScalarResolver
             : value == "null";
     }
 
-    public static bool TryResolveBoolean(string? value, YamlScalarSchema schema, out bool result)
+    public static bool TryResolveBoolean(
+        string? value,
+        YamlScalarSchema schema,
+        YamlCompatibility compatibility,
+        out bool result)
     {
         switch (value)
         {
@@ -77,13 +85,24 @@ internal static class JsonScalarResolver
             case "False" or "FALSE" when schema == YamlScalarSchema.Core:
                 result = false;
                 return true;
+            case "y" or "Y" or "yes" or "Yes" or "YES" or "on" or "On" or "ON"
+                when schema == YamlScalarSchema.Core && compatibility == YamlCompatibility.Kubernetes:
+                result = true;
+                return true;
+            case "n" or "N" or "no" or "No" or "NO" or "off" or "Off" or "OFF"
+                when schema == YamlScalarSchema.Core && compatibility == YamlCompatibility.Kubernetes:
+                result = false;
+                return true;
             default:
                 result = false;
                 return false;
         }
     }
 
-    public static bool IsIntegerScalar(string? value, YamlScalarSchema schema)
+    public static bool IsIntegerScalar(
+        string? value,
+        YamlScalarSchema schema,
+        YamlCompatibility compatibility = YamlCompatibility.Yaml12)
     {
         if (schema == YamlScalarSchema.Json)
         {
@@ -95,8 +114,13 @@ internal static class JsonScalarResolver
             return true;
         }
 
-        return IsRadixInteger(value, "0x", IsHexDigit)
-            || IsRadixInteger(value, "0o", c => c is >= '0' and <= '7');
+        if (IsRadixInteger(value, "0x", IsHexDigit)
+            || IsRadixInteger(value, "0o", c => c is >= '0' and <= '7'))
+        {
+            return true;
+        }
+
+        return compatibility == YamlCompatibility.Kubernetes && IsLegacyOctalInteger(value);
     }
 
     public static bool IsFloatScalar(string? value, YamlScalarSchema schema)
@@ -106,9 +130,13 @@ internal static class JsonScalarResolver
             : IsCoreFloat(value);
     }
 
-    public static bool TryResolveTaggedBoolean(string value, YamlScalarSchema schema, out bool result)
+    public static bool TryResolveTaggedBoolean(
+        string value,
+        YamlScalarSchema schema,
+        YamlCompatibility compatibility,
+        out bool result)
     {
-        return TryResolveBoolean(value, schema, out result);
+        return TryResolveBoolean(value, schema, compatibility, out result);
     }
 
     public static bool IsSpecialFloat(string? value)
@@ -119,15 +147,18 @@ internal static class JsonScalarResolver
             or "-.inf" or "-.Inf" or "-.INF";
     }
 
-    public static bool NeedsQuoting(string? value, YamlScalarSchema schema = YamlScalarSchema.Core)
+    public static bool NeedsQuoting(
+        string? value,
+        YamlScalarSchema schema = YamlScalarSchema.Core,
+        YamlCompatibility compatibility = YamlCompatibility.Yaml12)
     {
         // The JSON schema has no plain-string fallback: unmatched plain scalars are errors.
         if (schema == YamlScalarSchema.Json) return true;
 
         if (string.IsNullOrEmpty(value)
             || IsNullScalar(value, schema)
-            || TryResolveBoolean(value, schema, out _)
-            || IsIntegerScalar(value, schema)
+            || TryResolveBoolean(value, schema, compatibility, out _)
+            || IsIntegerScalar(value, schema, compatibility)
             || IsFloatScalar(value, schema))
         {
             return true;
@@ -136,7 +167,9 @@ internal static class JsonScalarResolver
         return schema == YamlScalarSchema.Core && IsSpecialFloat(value);
     }
 
-    public static string NormalizeInteger(string value)
+    public static string NormalizeInteger(
+        string value,
+        YamlCompatibility compatibility = YamlCompatibility.Yaml12)
     {
         var sign = 1;
         var start = 0;
@@ -157,6 +190,11 @@ internal static class JsonScalarResolver
         if (digits.StartsWith("0o", StringComparison.OrdinalIgnoreCase))
         {
             return (sign * ParseOctalInteger(digits[2..])).ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (compatibility == YamlCompatibility.Kubernetes && IsLegacyOctalInteger(value))
+        {
+            return (sign * ParseOctalInteger(digits[1..])).ToString(CultureInfo.InvariantCulture);
         }
 
         var decimalValue = BigInteger.Parse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
@@ -266,6 +304,18 @@ internal static class JsonScalarResolver
             + allDigits[firstNonZero..last]
             + "e"
             + exponent.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static bool IsLegacyOctalInteger(string? value)
+    {
+        if (value is not { Length: > 1 }) return false;
+        var start = value[0] is '-' or '+' ? 1 : 0;
+        if (start + 1 >= value.Length || value[start] != '0') return false;
+        for (var i = start + 1; i < value.Length; i++)
+        {
+            if (value[i] is < '0' or > '7') return false;
+        }
+        return true;
     }
 
     private static bool IsSignedDigits(string? value)

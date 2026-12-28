@@ -1,7 +1,7 @@
 # SVCSystems.Text.Json.Yaml
 
 [![Nuget](https://img.shields.io/nuget/vpre/SVCSystems.Text.Json.Yaml.svg?style=flat-square)](https://www.nuget.org/packages/SVCSystems.Text.Json.Yaml)
-[![Nuget)](https://img.shields.io/nuget/dt/SVCSystems.Text.Json.Yaml.svg?style=flat-square)](https://www.nuget.org/packages/SVCSystems.Text.Json.Yaml)
+[![Downloads](https://img.shields.io/nuget/dt/SVCSystems.Text.Json.Yaml.svg?style=flat-square)](https://www.nuget.org/packages/SVCSystems.Text.Json.Yaml)
 [![codecov](https://codecov.io/gh/IvanJosipovic/SVCSystems.Text.Json.Yaml/graph/badge.svg?token=VjTYjTh4oA)](https://codecov.io/gh/IvanJosipovic/SVCSystems.Text.Json.Yaml)
 
 YAML serialization and deserialization for .NET powered by the existing `System.Text.Json`
@@ -14,10 +14,10 @@ maintain, and no second source generator.
 - **`System.Text.Json` is authoritative for .NET object serialization.** Property naming, custom
   converters, polymorphism, null handling, number handling and reference handling are all owned by
   the options you already use.
-- **[YamlDotNet](https://github.com/aaubry/YamlDotNet) is an implementation detail.** It is used
-  internally to parse and emit YAML; its builders and object graph engine are not exposed.
-- **The library bridges JSON tokens and YAML events.** Objects are never materialized as
-  `JsonNode`/`JsonDocument`/dictionaries in between.
+- **[YamlDotNet](https://github.com/aaubry/YamlDotNet) is an implementation detail.** It parses and
+  emits YAML; its object graph engine and builder APIs are not exposed.
+- **JSON tokens are bridged directly to YAML events.** Objects are not materialized as
+  `JsonNode`, `JsonDocument`, or dictionaries in between.
 - **Works with or without source generated contexts**, and supports Native AOT when source
   generated contracts are supplied.
 
@@ -28,6 +28,20 @@ dotnet add package SVCSystems.Text.Json.Yaml
 ```
 
 Targets .NET 10 and .NET 11.
+
+## Contents
+
+- [Basic serialization](#basic-serialization)
+- [JSON and YAML options](#json-and-yaml-options)
+- [Choosing an overload](#choosing-an-overload)
+- [YAML errors](#yaml-errors)
+- [Source generated contracts](#source-generated-contracts)
+- [Streams and asynchronous APIs](#streams)
+- [Multiple documents](#multi-document-streams)
+- [Native AOT](#native-aot)
+- [YAML scalar handling](#yaml-scalar-handling)
+- [Supported YAML subset](#supported-yaml-subset)
+- [Known limitations](#known-limitations)
 
 ## Basic serialization
 
@@ -58,10 +72,16 @@ var person = YamlSerializer.Deserialize<Person>("""
     """);
 ```
 
-## Using `JsonSerializerOptions`
+## JSON and YAML options
 
-JSON settings control everything about .NET object mapping; they are passed straight through to
-`JsonSerializer`:
+There are two separate configuration objects:
+
+- `JsonSerializerOptions` controls .NET object mapping, including property names and custom converters.
+- `YamlSerializerOptions` controls YAML formatting and parsing.
+
+### Using `JsonSerializerOptions`
+
+JSON settings are passed directly to `System.Text.Json`:
 
 ```csharp
 var jsonOptions = new JsonSerializerOptions
@@ -74,19 +94,28 @@ var yaml = YamlSerializer.Serialize(person, jsonOptions: jsonOptions);
 var roundTrip = YamlSerializer.Deserialize<Person>(yaml, jsonOptions);
 ```
 
-The options-based overloads mirror `System.Text.Json`'s surface, including streams, bytes and
-`SerializeToUtf8Bytes` (`SerializeToUtf8Bytes<T>(T, JsonSerializerOptions?, YamlSerializerOptions?)`,
-`Serialize(Stream, T, JsonSerializerOptions?, YamlSerializerOptions?)`,
-`SerializeAsync(Stream, T, ...)`, `Deserialize<T>(Stream, JsonSerializerOptions?, ...)`,
-`DeserializeAsync<T>(Stream, ...)`,
-`Deserialize<T>(ReadOnlyMemory<byte>, JsonSerializerOptions?, ...)`). They are annotated with
-`RequiresUnreferencedCode`/`RequiresDynamicCode` exactly like the corresponding
-`System.Text.Json` overloads.
+Reflection-based overloads accept `JsonSerializerOptions` and are annotated with
+`RequiresUnreferencedCode` and `RequiresDynamicCode`. For trimming and Native AOT, use the
+`JsonTypeInfo<T>` overloads described below.
 
-`WriteIndented` is a JSON setting and is not reinterpreted as YAML indentation. YAML indentation is
-owned by `YamlSerializerOptions`.
+`WriteIndented` controls JSON formatting; it does not control YAML indentation. Use
+`YamlSerializerOptions.IndentSize` for YAML.
 
-## Using `YamlSerializerOptions`
+### API shapes
+
+The serializer supports these common input and output shapes:
+
+| Operation | Supported shapes |
+|---|---|
+| Serialize | `string`, `Stream`, `byte[]`; `IBufferWriter<byte>` with `JsonTypeInfo<T>` |
+| Deserialize | `string`, `Stream`, `byte[]`, `ReadOnlyMemory<byte>` |
+| Asynchronous | `Stream`; UTF-8 memory and buffer-writer overloads with `JsonTypeInfo<T>` |
+| UTF-8 | `SerializeToUtf8Bytes<T>()` |
+
+Both reflection-based and source-generated overloads accept `YamlSerializerOptions` as the final
+YAML-specific option argument.
+
+### Using `YamlSerializerOptions`
 
 `YamlSerializerOptions` contains only YAML specific settings:
 
@@ -97,11 +126,8 @@ public sealed class YamlSerializerOptions
     public bool EmitDocumentStart { get; set; }        // emit an explicit '---' marker
     public bool UseFlowStyle { get; set; }             // {a: 1} and [1, 2] instead of block style
     public YamlScalarSchema ScalarSchema { get; set; } = YamlScalarSchema.Core; // or Json
-    public bool ResolveMergeKeys { get; set; }               // false by default; YAML 1.1 extension
+    public YamlCompatibility Compatibility { get; set; } = YamlCompatibility.Yaml12;
     public YamlDuplicateKeyHandling DuplicateKeyHandling { get; set; } // Reject by default
-    public int MaxDepth { get; set; } = 64;            // nesting limit
-    public int MaxScalarLength { get; set; }           // post-scan acceptance limit; 0: unlimited
-    public int MaxAliasExpansionEvents { get; set; } = 1_000_000;
     public int Width { get; set; } = 80;               // emitter folding width
     public int MaxSimpleKeyLength { get; set; } = 128; // longer keys become explicit '? key' entries
     public string NewLine { get; set; } = Environment.NewLine;
@@ -117,7 +143,7 @@ var yamlOptions = new YamlSerializerOptions
     EmitDocumentStart = true,
 };
 
-var yaml = YamlSerializer.Serialize(person, yamlOptions: yamlOptions);
+var yaml = YamlSerializer.Serialize(person, jsonOptions: null, yamlOptions: yamlOptions);
 ```
 
 ### Configuration ownership
@@ -130,14 +156,47 @@ var yaml = YamlSerializer.Serialize(person, yamlOptions: yamlOptions);
 | Polymorphism, required members, extension data | `JsonSerializerOptions` |
 | IndentSize, document markers, flow style | `YamlSerializerOptions` |
 | Scalar resolution schema | `YamlSerializerOptions` |
-| YAML merge-key resolution and duplicate-key policy | `YamlSerializerOptions` |
+| Compatibility profile and duplicate-key policy | `YamlSerializerOptions` |
 
 YAML options never mutate or override the supplied `JsonSerializerOptions`, and no JSON setting is
 duplicated in `YamlSerializerOptions`.
 
-## Using a `JsonSerializerContext` (source generated)
+### Choosing an overload
 
-Pass the contract you already generate; nothing about the context changes:
+| Scenario | Recommended overload |
+|---|---|
+| Default object mapping | `Serialize(value)` / `Deserialize<T>(yaml)` |
+| Existing `JsonSerializerOptions` | Pass the options after the value/input |
+| Trimming or Native AOT | Pass `JsonTypeInfo<T>` from a generated context |
+| Stream I/O with cancellation | Use the matching `SerializeAsync` / `DeserializeAsync` overload |
+| UTF-8 bytes | Use `SerializeToUtf8Bytes` / `Deserialize` with `ReadOnlyMemory<byte>` |
+| Multiple YAML documents | Use `SerializeDocuments` / `DeserializeDocuments` |
+| First document only | Use `DeserializeFirstDocument` |
+
+Invalid or unsupported YAML throws [`YamlSerializationException`](#yaml-errors). JSON mapping errors
+remain `JsonException`, and malformed UTF-8 remains `DecoderFallbackException`.
+
+### YAML errors
+
+`YamlSerializationException` exposes source `Line`, `Column`, `EndLine`, and `EndColumn` values when
+available. The underlying parser error is retained in `InnerException` for diagnostics, so consumers
+do not need to reference YamlDotNet types.
+
+```csharp
+try
+{
+    var model = YamlSerializer.Deserialize<Person>(yaml);
+}
+catch (YamlSerializationException exception)
+{
+    Console.WriteLine($"YAML error at {exception.Line}:{exception.Column}: {exception.Message}");
+}
+```
+
+## Source-generated contracts
+
+Pass the contract you already generate. The context or `JsonTypeInfo<T>` supplies the complete
+System.Text.Json contract:
 
 ```csharp
 [JsonSerializable(typeof(Person))]
@@ -229,6 +288,27 @@ retain arbitrary precision. Explicit standard tags validate the scalar against t
 regardless of quoting style. Under the Json schema, output strings (including object keys) are
 quoted so they remain valid strings when read with that schema.
 
+### Kubernetes compatibility
+
+Set `Compatibility = YamlCompatibility.Kubernetes` to use the YAML-to-JSON behavior consumed by
+kubectl and the Kubernetes Go libraries. The compatibility corpus is validated against
+`sigs.k8s.io/yaml` v1.6.0 and its `go.yaml.in/yaml/v2` parser. This mode adds merge-key resolution,
+legacy Kubernetes scalar forms such as `yes`/`no` and octal integers, and Kubernetes-compatible
+binary/tag projection. The default remains `YamlCompatibility.Yaml12`; `ScalarSchema` remains
+independent and may still be set to `YamlScalarSchema.Core` or `YamlScalarSchema.Json`.
+
+```csharp
+var yamlOptions = new YamlSerializerOptions
+{
+    Compatibility = YamlCompatibility.Kubernetes,
+};
+
+var model = YamlSerializer.Deserialize<Deployment>(yaml, jsonOptions: null, yamlOptions);
+```
+
+Duplicate-key rejection remains controlled by `DuplicateKeyHandling`; Kubernetes-compatible
+permissive last-wins behavior requires `YamlDuplicateKeyHandling.LastWins` explicitly.
+
 ### Scalar preservation
 
 With the default Core schema, serialization quotes strings that could be resolved as numbers,
@@ -251,27 +331,29 @@ against "billion laughs"), explicit document start (`---`), multiple documents (
 APIs), and the JSON-representable standard tags `!!str`, `!!null`, `!!bool`, `!!int`, `!!float`,
 `!!seq`, and `!!map`.
 
-The default `YamlScalarSchema.Core` follows the YAML 1.2 core schema; see
-[docs/yaml-1.2-compat-plan.md](docs/yaml-1.2-compat-plan.md) for the measured conformance against
-the official yaml-test-suite.
+The default `YamlScalarSchema.Core` follows the YAML 1.2 core schema. Conformance against the
+official yaml-test-suite is measured in the repository's test suite.
+
+Invalid or unsupported YAML throws `YamlSerializationException` with source line/column details
+when available. The original parser error is available as `InnerException` for diagnostics, but
+consumers do not need to reference YamlDotNet.
 
 Explicitly rejected with a descriptive error (including line/column where possible):
 
 - Complex mapping keys (sequences/mappings used as keys)
 - Duplicate YAML mapping keys, including keys that differ textually but have the same YAML tag and canonical value
 - Scalar keys that collide after projection to JSON property names; duplicate JSON object property names are also rejected during serialization
-- Custom tags and tags without a JSON mapping, including `!!binary`, `!!timestamp`, `!!set`, `!!omap`, `!!pairs`, and `!!merge`
-- YAML 1.1 merge-key behavior. Under Core, plain `<<` is an ordinary string key; quoted or `!!str`-tagged `<<` is an ordinary string key under either schema. `!!merge` is rejected.
+- Custom tags and tags without a JSON mapping, including `!!set`, `!!omap`, `!!pairs`, and `!!merge`. `!!binary` and `!!timestamp` are projected in Kubernetes compatibility mode.
+- Plain `<<` is an ordinary key in the default YAML 1.2 mode. It is resolved as a merge key only in `YamlCompatibility.Kubernetes`. Quoted or `!!str`-tagged `<<` remains an ordinary string key in both modes. `!!merge` is rejected.
 - Core-schema special floats `.inf`/`.nan` (no JSON number representation)
 - Cyclic aliases (JSON has no cyclic graph representation)
 - Multiple documents in a single `Deserialize` call (use `DeserializeFirstDocument` or
   `DeserializeDocuments`)
-- Version directives other than YAML 1.2
-- Limits: `MaxDepth` (64), optional post-scan `MaxScalarLength`, and per-document alias expansion budget
+- Version directives outside the selected profile (`1.2` for YAML 1.2 mode; `1.1` or `1.2` for Kubernetes mode)
+- JSON materialization uses the depth configured by `JsonSerializerOptions`; alias expansion has an internal safety cap.
 
 There is no document-count or input-byte cap. Applications handling untrusted input should bound
-the input stream at the hosting layer; `MaxScalarLength` is checked after YamlDotNet has scanned and
-materialized a scalar and is not a peak-memory limit.
+the input stream at the hosting layer.
 
 ## Multi document streams
 
@@ -286,6 +368,30 @@ Person? first = YamlSerializer.DeserializeFirstDocument(yamlText, AppJsonContext
 string stream = YamlSerializer.SerializeDocuments([a, b, c], AppJsonContext.Default.Person);
 ```
 
+Reflection mode is also supported:
+
+```csharp
+List<Person?> people = YamlSerializer.DeserializeDocuments<Person>(yamlText, jsonOptions);
+Person? first = YamlSerializer.DeserializeFirstDocument<Person>(yamlText, jsonOptions);
+string stream = YamlSerializer.SerializeDocuments(people, jsonOptions);
+```
+
+Multi-document deserialization also accepts streams and UTF-8 bytes:
+
+```csharp
+using var input = File.OpenRead("documents.yaml");
+List<Person?> fromStream = YamlSerializer.DeserializeDocuments(input, AppJsonContext.Default.Person);
+
+byte[] utf8 = File.ReadAllBytes("documents.yaml");
+List<Person?> fromBytes = YamlSerializer.DeserializeDocuments(utf8, AppJsonContext.Default.Person);
+
+input.Position = 0;
+List<Person?> fromAsync = await YamlSerializer.DeserializeDocumentsAsync(
+    input,
+    AppJsonContext.Default.Person,
+    cancellationToken: ct);
+```
+
 ## Streams
 
 ```csharp
@@ -297,8 +403,8 @@ YamlSerializer.Serialize(output, config, ConfigJsonContext.Default.Config);
 ```
 
 Asynchronous variants perform stream I/O asynchronously and honor a
-`CancellationToken` (parsing and object serialization are synchronous CPU work performed after
-the I/O completes):
+`CancellationToken` during I/O and YAML token conversion. `System.Text.Json` object serialization
+and JSON object materialization remain synchronous CPU work:
 
 ```csharp
 using var file = File.OpenRead("config.yaml");
@@ -338,57 +444,17 @@ var config2 = await YamlSerializer.DeserializeAsync(yamlBytes, ConfigJsonContext
 
 ## Performance considerations
 
-The pipeline is `object → JSON (System.Text.Json) → YAML (token bridge)`. Intermediate JSON is
-staged in pooled buffers (`ArrayPool<byte>` backed writers), so no large intermediate arrays are
-allocated per call. Benchmarks (BenchmarkDotNet, `benchmarks/`) compare YamlDotNet's reflection
-based serializer with this library in reflection and source generated modes:
+The pipeline is `object → JSON (System.Text.Json) → YAML (token bridge)`. JSON and YAML output use
+pooled buffers, and `IBufferWriter<byte>` serialization writes UTF-8 directly to the caller's
+writer. String and stream serialization stage the complete document before returning or writing it.
 
-```sh
-dotnet run --project benchmarks/SVCSystems.Text.Json.Yaml.Benchmarks -c Release -- --filter '*'
-```
+Deserialization decodes UTF-8 incrementally and does not materialize the entire input as a UTF-16
+string. Async stream overloads still stage UTF-8 input because the YAML scanner needs to revisit it.
+For large scalar values, YamlDotNet's scanner remains the dominant allocation source.
 
-Correctness and compatibility were prioritized over micro-optimization. The `IBufferWriter<byte>`
-serialize overload emits UTF-8 directly into the caller's writer. String and `Stream` overloads
-stage the complete YAML document in pooled UTF-8 buffers before constructing the returned string
-or writing it to the stream. Deserialization decodes UTF-8 incrementally into characters as the
-parser pulls them (no whole-input UTF-16 string on any path). The one remaining known deficit is
-deserializing a single very large scalar (scanner-internal); a raw UTF-8 front-end for the
-scanner is recorded as future work in `docs/phase-7-completion-plan.md`.
-
-### Recorded results
-
-BenchmarkDotNet `ShortRun`, linux-x64, .NET 11. Time and allocation ratios use the matching
-YamlDotNet reflection operation as the 1.00x baseline:
-
-| Scenario | Serialize time | Serialize alloc | Deserialize time | Deserialize alloc |
-|---|---|---|---|---|
-| Small config (6 properties) | 0.30x (contracts) | 0.27x | 0.78x | 0.88x |
-| Kubernetes manifest (10 containers) | 0.41x | 0.45x | 0.74x | 1.06x |
-| 1,000 item list | 0.32x | 0.46x | 0.64x | 1.06x |
-| 64 KB scalar document | 0.93x | 0.92x | 0.65x | 1.44x |
-
-Reflection mode tracks the source generated mode closely (within ~5-10%). The token bridge is
-faster and allocates less than YamlDotNet's reflection based object engine for structured data.
-Emitter output is encoded directly into pooled UTF-8 buffers (no intermediate `StringBuilder`).
-The one remaining deficit is deserialize allocations for a single large scalar, which is
-YamlDotNet scanner-internal (it materializes the scalar as a UTF-16 string while scanning) and
-is therefore only addressable by the UTF-8 native front-end work.
-
-### Sync vs async stream overloads (MemoryStream, no device I/O)
-
-| Operation | Sync | Async | Delta |
-|---|---|---|---|
-| Serialize small | 17.4 µs / 4.98 KB | 18.0 µs / 4.98 KB | ≈ equal |
-| Serialize 64 KB scalar | 3,311 µs / 194.25 KB | 3,515 µs / 194.30 KB | allocation parity (batched write in both) |
-| Deserialize small | 38.4 µs / 19.64 KB | 44.5 µs / 18.63 KB | async slightly slower and lighter |
-| Deserialize 64 KB scalar | 2,274 µs / 410.76 KB | 2,482 µs / 409.78 KB | allocation parity (async stages UTF-8 in pooled buffers and decodes incrementally) |
-
-Guidance: serialize allocates identically for sync and async (the document is encoded into
-pooled UTF-8 buffers and written with a single call). Deserialize has allocation parity between
-sync and async: both decode incrementally and neither materializes a whole-input UTF-16 string;
-the async overload additionally stages the UTF-8 input (the YAML scanner reads it more than
-once), keeping its allocation profile proportional to input size. Prefer sync for
-memory-constrained large payloads; prefer async when cancellation during the read matters.
+Prefer source-generated `JsonTypeInfo<T>` contracts for trimming and Native AOT, and prefer
+asynchronous APIs when stream I/O or cancellation matters. Benchmark methodology, historical
+results, and the run command are in [benchmarks/README.md](benchmarks/README.md).
 
 ## Building from source
 
@@ -406,12 +472,21 @@ dotnet publish tests/SVCSystems.Text.Json.Yaml.AotTests -c Release -r linux-x64 
 ./artifacts/aot-tests/SVCSystems.Text.Json.Yaml.AotTests
 ```
 
+The AOT harness validates generated local and external contexts, custom converters, and buffer and
+byte APIs. The xUnit Native AOT suite used by CI additionally validates public YAML exception
+translation and asynchronous cancellation behavior with reflection-based JSON serialization disabled.
+
 ## Contributing
 
 This repository uses **[Conventional Commits](https://www.conventionalcommits.org/)**:
 [semantic-release](https://semantic-release.gitbook.io/semantic-release/) derives the package
 version and changelog from commit messages, and pull request titles are linted against the
 convention. Use `feat:`, `fix:`, `docs:`, `chore:` and similar prefixes.
+
+Public API changes must be recorded in `src/SVCSystems.Text.Json.Yaml/PublicAPI.Unshipped.txt`.
+The public API analyzer checks the baseline during builds. Package validation runs during
+`dotnet pack` and checks package and target-framework consistency. No released-package API
+compatibility baseline is enforced while the library is in alpha.
 
 ## License
 
