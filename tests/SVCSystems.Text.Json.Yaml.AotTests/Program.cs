@@ -15,7 +15,7 @@ namespace SVCSystems.Text.Json.Yaml.AotTests;
 /// </summary>
 public static class Program
 {
-    public static int Main()
+    public static async Task<int> Main()
     {
         var failures = 0;
 
@@ -100,6 +100,41 @@ public static class Program
         YamlSerializer.Serialize(sinkBytes, new AotModel { Name = "ä", Replicas = 5, Level = LogLevel.Low }, AppJsonContext.Default.AotModel);
         var unicodeModel = YamlSerializer.Deserialize(sinkBytes.WrittenMemory, AppJsonContext.Default.AotModel);
         Check(unicodeModel is { Name: "ä", Replicas: 5, Level: LogLevel.Low }, "non-ASCII round trip through byte APIs");
+
+        // Public error translation must not require consumers to reference YamlDotNet in AOT apps.
+        try
+        {
+            YamlSerializer.Deserialize("value: [1, 2", AppJsonContext.Default.JsonElement);
+            Check(false, "public YAML exception translation");
+        }
+        catch (YamlSerializationException exception)
+        {
+            Check(exception.Line.HasValue && exception.Column.HasValue && exception.InnerException is not null, "public YAML exception translation");
+        }
+
+        // Async APIs must retain cancellation behavior after trimming and AOT compilation.
+        using var canceledOutput = new MemoryStream();
+        var canceled = false;
+        try
+        {
+            await YamlSerializer.SerializeAsync(
+                canceledOutput,
+                new AotModel { Name = "cancel", Replicas = 1, Level = LogLevel.Low },
+                AppJsonContext.Default.AotModel,
+                new CancellationToken(canceled: true));
+        }
+        catch (OperationCanceledException)
+        {
+            canceled = true;
+        }
+
+        Check(canceled, "async cancellation with generated metadata");
+
+        using var deserializeInput = new MemoryStream("name: api\nreplicas: 1\nlevel: Low\n"u8.ToArray());
+        var deserializedAsync = await YamlSerializer.DeserializeAsync(
+            deserializeInput,
+            AppJsonContext.Default.AotModel);
+        Check(deserializedAsync is { Name: "api", Replicas: 1, Level: LogLevel.Low }, "async deserialization with generated metadata");
 
         return failures == 0 ? 0 : 1;
     }

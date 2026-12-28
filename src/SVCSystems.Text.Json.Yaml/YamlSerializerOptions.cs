@@ -19,12 +19,6 @@ public sealed class YamlSerializerOptions
     /// <summary>The default indentation applied when no options are supplied.</summary>
     internal const int DefaultIndentSize = 2;
 
-    /// <summary>The default maximum nesting depth.</summary>
-    internal const int DefaultMaxDepth = 64;
-
-    /// <summary>The default alias expansion budget, in events.</summary>
-    internal const int DefaultMaxAliasExpansionEvents = 1_000_000;
-
     /// <summary>The default preferred line width of the emitter.</summary>
     internal const int DefaultWidth = 80;
 
@@ -33,19 +27,29 @@ public sealed class YamlSerializerOptions
 
     private int _indentation = DefaultIndentSize;
     private YamlScalarSchema _scalarSchema = YamlScalarSchema.Core;
-    private int _maxDepth = DefaultMaxDepth;
-    private int _maxScalarLength;
-    private int _maxAliasExpansionEvents = DefaultMaxAliasExpansionEvents;
+    private YamlCompatibility _compatibility;
     private int _width = DefaultWidth;
     private int _maxSimpleKeyLength = DefaultMaxSimpleKeyLength;
     private string _newLine = Environment.NewLine;
     private YamlDuplicateKeyHandling _duplicateKeyHandling;
 
     /// <summary>
-    /// Gets or sets whether plain YAML merge keys are expanded during deserialization. This is
-    /// disabled by default because merge keys are a YAML 1.1 extension, not part of YAML 1.2 core.
+    /// Gets or sets the YAML interpretation profile. The default is
+    /// <see cref="YamlCompatibility.Yaml12"/>.
     /// </summary>
-    public bool ResolveMergeKeys { get; set; }
+    public YamlCompatibility Compatibility
+    {
+        get => _compatibility;
+        set
+        {
+            if (!Enum.IsDefined(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The YAML compatibility profile is not valid.");
+            }
+
+            _compatibility = value;
+        }
+    }
 
     /// <summary>
     /// Gets or sets how duplicate mapping keys are handled. The default is <see cref="YamlDuplicateKeyHandling.Reject"/>.
@@ -113,61 +117,6 @@ public sealed class YamlSerializerOptions
             }
 
             _scalarSchema = value;
-        }
-    }
-
-    /// <summary>
-    /// Gets or sets the maximum nesting depth accepted when deserializing. The default of 64
-    /// matches the default limit of <see cref="System.Text.Json.JsonSerializer"/>. Must be
-    /// between 1 and 1000.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is not between 1 and 1000.</exception>
-    public int MaxDepth
-    {
-        get => _maxDepth;
-        set
-        {
-            if (value is < 1 or > 1000)
-            {
-                throw new ArgumentOutOfRangeException(nameof(value), value, "MaxDepth must be between 1 and 1000.");
-            }
-
-            _maxDepth = value;
-        }
-    }
-
-    /// <summary>
-    /// Gets or sets the maximum accepted length in characters of a single scalar after the YAML
-    /// parser has scanned it. Zero (the default) means unlimited. This is not an input-size or
-    /// scanner-memory limit; bound untrusted input at the hosting layer.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is negative.</exception>
-    public int MaxScalarLength
-    {
-        get => _maxScalarLength;
-        set
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(value, nameof(value));
-            _maxScalarLength = value;
-        }
-    }
-
-    /// <summary>
-    /// Gets or sets the maximum number of events materialized through alias expansion per
-    /// document. This bounds the "billion laughs" expansion attack. Must be positive.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is not positive.</exception>
-    public int MaxAliasExpansionEvents
-    {
-        get => _maxAliasExpansionEvents;
-        set
-        {
-            if (value < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(value), value, "MaxAliasExpansionEvents must be positive.");
-            }
-
-            _maxAliasExpansionEvents = value;
         }
     }
 
@@ -272,12 +221,9 @@ public sealed class YamlSerializerOptions
             IndentSize = IndentSize,
             EmitDocumentStart = EmitDocumentStart,
             UseFlowStyle = UseFlowStyle,
-            ResolveMergeKeys = ResolveMergeKeys,
+            Compatibility = Compatibility,
             DuplicateKeyHandling = DuplicateKeyHandling,
             ScalarSchema = ScalarSchema,
-            MaxDepth = MaxDepth,
-            MaxScalarLength = MaxScalarLength,
-            MaxAliasExpansionEvents = MaxAliasExpansionEvents,
             Width = Width,
             MaxSimpleKeyLength = MaxSimpleKeyLength,
             NewLine = NewLine,

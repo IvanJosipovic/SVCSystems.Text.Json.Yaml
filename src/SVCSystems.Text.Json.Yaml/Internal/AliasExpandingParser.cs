@@ -27,6 +27,7 @@ internal sealed class AliasExpandingParser(IParser inner, long maxExpansionEvent
     private readonly List<OpenBuffer> _openBuffers = [];
     private int _depth;
     private long _replayedEvents;
+    private long _bufferedEvents;
 
     private sealed class OpenBuffer
     {
@@ -67,7 +68,7 @@ internal sealed class AliasExpandingParser(IParser inner, long maxExpansionEvent
             if (buffer.Count > maxExpansionEvents - _replayedEvents - _pending.Count)
             {
                 throw new YamlException(alias.Start, alias.End,
-                    $"The YAML document exceeds the alias expansion limit of {maxExpansionEvents} events. Adjust {nameof(YamlSerializerOptions)}.{nameof(YamlSerializerOptions.MaxAliasExpansionEvents)} or reduce alias usage.");
+                    $"The YAML document exceeds the safe alias expansion limit of {maxExpansionEvents} events. Reduce alias usage.");
             }
 
             foreach (var buffered in buffer)
@@ -97,7 +98,7 @@ internal sealed class AliasExpandingParser(IParser inner, long maxExpansionEvent
             if (_replayedEvents > maxExpansionEvents)
             {
                 throw new YamlException(
-                    $"The YAML document exceeds the alias expansion limit of {maxExpansionEvents} events. Adjust {nameof(YamlSerializerOptions)}.{nameof(YamlSerializerOptions.MaxAliasExpansionEvents)} or reduce alias usage.");
+                    $"The YAML document exceeds the safe alias expansion limit of {maxExpansionEvents} events. Reduce alias usage.");
             }
 
             return (_pending.Dequeue(), true);
@@ -131,12 +132,17 @@ internal sealed class AliasExpandingParser(IParser inner, long maxExpansionEvent
         foreach (var buffer in _openBuffers)
         {
             buffer.Events.Add(evt);
+            _bufferedEvents++;
+            if (_bufferedEvents > maxExpansionEvents)
+            {
+                throw new YamlException(evt.Start, evt.End,
+                    $"The YAML document exceeds the safe alias buffer limit of {maxExpansionEvents} events. Reduce nested anchor usage.");
+            }
         }
 
         switch (evt)
         {
             case Scalar scalar when !isReplay && !scalar.Anchor.IsEmpty:
-                // A scalar is a single event; its buffer is complete immediately.
                 Close(scalar.Anchor);
                 break;
             case SequenceEnd or MappingEnd:
@@ -148,17 +154,12 @@ internal sealed class AliasExpandingParser(IParser inner, long maxExpansionEvent
                         Close(_openBuffers[i].Anchor);
                     }
                 }
-
                 break;
             case SequenceStart or MappingStart:
                 _depth++;
                 break;
             case DocumentEnd:
-                // Anchors do not span documents; reset the registry so anchor names can be
-                // safely reused by subsequent documents of the stream.
-                _anchors.Clear();
-                _openBuffers.Clear();
-                _replayedEvents = 0;
+                ResetDocument();
                 break;
         }
 
@@ -182,5 +183,14 @@ internal sealed class AliasExpandingParser(IParser inner, long maxExpansionEvent
                 return;
             }
         }
+    }
+
+    private void ResetDocument()
+    {
+        _anchors.Clear();
+        _openBuffers.Clear();
+        _pending.Clear();
+        _replayedEvents = 0;
+        _bufferedEvents = 0;
     }
 }

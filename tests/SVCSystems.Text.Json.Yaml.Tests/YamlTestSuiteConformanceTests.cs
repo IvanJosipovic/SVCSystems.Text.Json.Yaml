@@ -83,7 +83,7 @@ public partial class YamlTestSuiteConformanceTests
         }
         catch (Exception ex) when (ex is not Xunit.Sdk.SkipException)
         {
-            throw new YamlException($"'{testCase.Name}': {ex.Message}", ex);
+            throw new InvalidOperationException($"'{testCase.Name}': {ex.Message}", ex);
         }
     }
 
@@ -147,13 +147,13 @@ public partial class YamlTestSuiteConformanceTests
             // deviation already classified by the main theory.
             if (stringError is null || byteError is null)
             {
-                throw new YamlException(
+                throw new InvalidOperationException(
                     $"'{testCase.Name}': the byte and string deserialization paths disagree (string error: {Describe(stringError)}, byte error: {Describe(byteError)})");
             }
 
             if (stringError.GetType() != byteError.GetType())
             {
-                throw new YamlException(
+                throw new InvalidOperationException(
                     $"'{testCase.Name}': the byte and string paths rejected with different exception types (string: {Describe(stringError)}, byte: {Describe(byteError)})");
             }
 
@@ -207,7 +207,7 @@ public partial class YamlTestSuiteConformanceTests
                 return; // Expected error, and the parser rejected the document.
             }
 
-            if (error is YamlException or JsonException)
+            if (error is YamlSerializationException or JsonException)
             {
                 SkipIfDocumentedPolicy(error, testCase);
             }
@@ -395,7 +395,7 @@ public partial class YamlTestSuiteConformanceTests
         if (message.Contains("YAML version", StringComparison.Ordinal)
             && message.Contains("is not supported", StringComparison.Ordinal))
         {
-            Assert.Skip("Documented policy: only YAML 1.2 version directives are accepted.");
+            Assert.Skip("Documented policy: the default YAML 1.2 profile accepts only YAML 1.2 directives.");
         }
 
         if (message.Contains("While scanning")
@@ -433,7 +433,7 @@ public partial class YamlTestSuiteConformanceTests
 
         if (message.Contains("exceeds the maximum nesting depth"))
         {
-            Assert.Skip("Documented policy: nesting is bounded by MaxDepth (64, System.Text.Json default).");
+            Assert.Skip("Documented policy: nesting is bounded by System.Text.Json MaxDepth.");
         }
 
         if (message.Contains("The alias '"))

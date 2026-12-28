@@ -23,9 +23,9 @@ namespace SVCSystems.Text.Json.Yaml;
 /// <para>
 /// The supported YAML surface is the YAML 1.2.2 JSON-representable profile: Core and JSON scalar
 /// schemas, scalar mapping keys, supported standard tags, multiple documents (via the dedicated
-/// APIs), and acyclic anchors and aliases. Merge keys, custom tags, complex mapping keys, and
-/// cyclic aliases are rejected because they are not part of this profile or cannot be represented
-/// by JSON.
+/// APIs), and acyclic anchors and aliases. The Kubernetes compatibility profile additionally
+/// supports the YAML-to-JSON behavior consumed by kubectl. Custom tags, complex mapping keys,
+/// and cyclic aliases are rejected when they cannot be represented by JSON.
 /// </para>
 /// <para>
 /// The reflection based overloads (those accepting <see cref="JsonSerializerOptions"/>) require
@@ -41,7 +41,7 @@ namespace SVCSystems.Text.Json.Yaml;
 /// Person? result = YamlSerializer.Deserialize&lt;Person&gt;(yaml);
 /// </code>
 /// </example>
-public static class YamlSerializer
+public static partial class YamlSerializer
 {
     /// <summary>A non-seekable UTF-8 prefix adapter that leaves its source stream open.</summary>
     private sealed class PrefixStream(Stream inner, byte[] prefix) : Stream
@@ -119,7 +119,7 @@ public static class YamlSerializer
     /// <returns>A YAML representation of the value.</returns>
     [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON serialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static string Serialize<T>(T value, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null)
+    public static string Serialize<T>(T value, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
     {
         var buffer = new PooledBufferWriter();
 
@@ -147,7 +147,7 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML formatting.</param>
     /// <returns>A YAML representation of the value.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jsonTypeInfo"/> is null.</exception>
-    public static string Serialize<T>(T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    public static string Serialize<T>(T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
 
@@ -181,7 +181,7 @@ public static class YamlSerializer
     /// <returns>A UTF-8 encoded YAML representation of the value.</returns>
     [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON serialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static byte[] SerializeToUtf8Bytes<T>(T value, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null)
+    public static byte[] SerializeToUtf8Bytes<T>(T value, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
     {
         var buffer = new PooledBufferWriter();
 
@@ -209,7 +209,7 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML formatting.</param>
     /// <returns>A UTF-8 encoded YAML representation of the value.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jsonTypeInfo"/> is null.</exception>
-    public static byte[] SerializeToUtf8Bytes<T>(T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    public static byte[] SerializeToUtf8Bytes<T>(T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
 
@@ -239,7 +239,7 @@ public static class YamlSerializer
     /// <param name="jsonTypeInfo">The <see cref="JsonTypeInfo{T}"/> contract, typically obtained from a source generated <see cref="JsonSerializerContext"/>.</param>
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML formatting.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    public static void Serialize<T>(Stream stream, T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    public static void Serialize<T>(Stream stream, T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -287,7 +287,7 @@ public static class YamlSerializer
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON serialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static void Serialize<T>(Stream stream, T value, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null)
+    public static void Serialize<T>(Stream stream, T value, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -334,7 +334,7 @@ public static class YamlSerializer
     /// <param name="jsonTypeInfo">The <see cref="JsonTypeInfo{T}"/> contract, typically obtained from a source generated <see cref="JsonSerializerContext"/>.</param>
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML formatting.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="writer"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    public static void Serialize<T>(IBufferWriter<byte> writer, T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    public static void Serialize<T>(IBufferWriter<byte> writer, T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -367,7 +367,7 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML formatting. <see cref="YamlSerializerOptions.EmitDocumentStart"/> is forced to <see langword="true"/>.</param>
     /// <returns>A multi document YAML stream.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    public static string SerializeDocuments<T>(IEnumerable<T> values, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    public static string SerializeDocuments<T>(IEnumerable<T> values, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -399,6 +399,141 @@ public static class YamlSerializer
         return result.ToString();
     }
 
+    /// <summary>
+    /// Serializes multiple values as a multi document YAML stream using reflection based JSON metadata.
+    /// </summary>
+    /// <typeparam name="T">The type of the values to serialize.</typeparam>
+    /// <param name="values">The values to serialize, in stream order.</param>
+    /// <param name="jsonOptions">The <see cref="JsonSerializerOptions"/> controlling .NET object serialization.</param>
+    /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML formatting.</param>
+    /// <returns>A multi document YAML stream.</returns>
+    [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    [RequiresDynamicCode("JSON serialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    public static string SerializeDocuments<T>(IEnumerable<T> values, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+
+        var documentOptions = (yamlOptions ?? new YamlSerializerOptions()).Clone();
+        documentOptions.EmitDocumentStart = true;
+
+        var result = new StringBuilder();
+
+        foreach (var value in values)
+        {
+            var buffer = new PooledBufferWriter();
+
+            try
+            {
+                using (var writer = new Utf8JsonWriter(buffer))
+                {
+                    JsonSerializer.Serialize(writer, value, jsonOptions);
+                }
+
+                result.Append(JsonToYamlConverter.ConvertToString(buffer.WrittenSpan, documentOptions));
+            }
+            finally
+            {
+                buffer.Dispose();
+            }
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>Serializes multiple values as documents to a UTF-8 stream using a JSON contract.</summary>
+    public static void SerializeDocuments<T>(Stream stream, IEnumerable<T> values, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+
+        SerializeDocumentsToStream(stream, values, jsonTypeInfo, yamlOptions, default);
+    }
+
+    /// <summary>Serializes multiple values as documents to a UTF-8 stream using reflection based JSON metadata.</summary>
+    [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON serialization may require dynamic code.")]
+    public static void SerializeDocuments<T>(Stream stream, IEnumerable<T> values, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(values);
+
+        SerializeDocumentsToStream(stream, values, jsonOptions, yamlOptions, default);
+    }
+
+    /// <summary>Serializes multiple values as documents to an UTF-8 buffer using a JSON contract.</summary>
+    public static void SerializeDocuments<T>(IBufferWriter<byte> writer, IEnumerable<T> values, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+
+        SerializeDocumentsToWriter(writer, values, jsonTypeInfo, yamlOptions, default);
+    }
+
+    /// <summary>Asynchronously serializes multiple values as documents to a UTF-8 stream using a JSON contract.</summary>
+    public static async Task SerializeDocumentsAsync<T>(Stream stream, IEnumerable<T> values, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        var documentOptions = (yamlOptions ?? new YamlSerializerOptions()).Clone();
+        documentOptions.EmitDocumentStart = true;
+        var yamlBuffer = new PooledBufferWriter();
+        try
+        {
+            foreach (var value in values)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var jsonBuffer = new PooledBufferWriter();
+                using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
+                {
+                    JsonSerializer.Serialize(jsonWriter, value, jsonTypeInfo);
+                }
+
+                yamlBuffer.Clear();
+                JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, yamlBuffer, documentOptions, cancellationToken);
+                await stream.WriteAsync(yamlBuffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            yamlBuffer.Dispose();
+        }
+    }
+
+    /// <summary>Asynchronously serializes multiple values as documents to a UTF-8 stream using reflection based JSON metadata.</summary>
+    [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON serialization may require dynamic code.")]
+    public static async Task SerializeDocumentsAsync<T>(Stream stream, IEnumerable<T> values, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(values);
+        var documentOptions = (yamlOptions ?? new YamlSerializerOptions()).Clone();
+        documentOptions.EmitDocumentStart = true;
+        var yamlBuffer = new PooledBufferWriter();
+        try
+        {
+            foreach (var value in values)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var jsonBuffer = new PooledBufferWriter();
+                using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
+                {
+                    JsonSerializer.Serialize(jsonWriter, value, jsonOptions);
+                }
+
+                yamlBuffer.Clear();
+                JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, yamlBuffer, documentOptions, cancellationToken);
+                await stream.WriteAsync(yamlBuffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            yamlBuffer.Dispose();
+        }
+    }
+
     #endregion
 
     #region Deserialization
@@ -412,10 +547,10 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="yaml"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static T? Deserialize<T>(string yaml, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null)
+    public static T? Deserialize<T>(string yaml, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(yaml);
 
@@ -425,8 +560,11 @@ public static class YamlSerializer
         {
             using (var writer = new Utf8JsonWriter(buffer))
             {
-                var parser = CreateParser(yaml, yamlOptions);
-                YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                TranslateYamlExceptions(() =>
+                {
+                    var parser = CreateParser(yaml, yamlOptions);
+                    YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                });
             }
 
             return JsonSerializer.Deserialize<T>(buffer.WrittenSpan, jsonOptions);
@@ -446,8 +584,8 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="yaml"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
-    public static T? Deserialize<T>(string yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    public static T? Deserialize<T>(string yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(yaml);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -458,8 +596,11 @@ public static class YamlSerializer
         {
             using (var writer = new Utf8JsonWriter(buffer))
             {
-                var parser = CreateParser(yaml, yamlOptions);
-                YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                TranslateYamlExceptions(() =>
+                {
+                    var parser = CreateParser(yaml, yamlOptions);
+                    YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                });
             }
 
             return JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo);
@@ -480,8 +621,8 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the first document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="yaml"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid or uses unsupported YAML features.</exception>
-    public static T? DeserializeFirstDocument<T>(string yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid or uses unsupported YAML features.</exception>
+    public static T? DeserializeFirstDocument<T>(string yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(yaml);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -492,12 +633,15 @@ public static class YamlSerializer
         {
             using (var writer = new Utf8JsonWriter(buffer))
             {
-                var parser = CreateParser(yaml, yamlOptions);
-
-                if (!YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions))
+                TranslateYamlExceptions(() =>
                 {
-                    throw new YamlException("The YAML input does not contain a document.");
-                }
+                    var parser = CreateParser(yaml, yamlOptions);
+
+                    if (!YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions))
+                    {
+                        throw new YamlException("The YAML input does not contain a document.");
+                    }
+                });
             }
 
             return JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo);
@@ -506,6 +650,23 @@ public static class YamlSerializer
         {
             buffer.Dispose();
         }
+    }
+
+    /// <summary>Deserializes the first YAML document from a UTF-8 stream.</summary>
+    public static T? DeserializeFirstDocument<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        return DeserializeFirstDocumentCore(CreateStrictUtf8StreamReader(stream), jsonTypeInfo, yamlOptions, default);
+    }
+
+    /// <summary>Deserializes the first YAML document from a UTF-8 stream.</summary>
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code.")]
+    public static T? DeserializeFirstDocument<T>(Stream stream, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        return DeserializeFirstDocumentCore<T>(CreateStrictUtf8StreamReader(stream), jsonOptions, yamlOptions, default);
     }
 
     /// <summary>
@@ -517,9 +678,9 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     /// <exception cref="DecoderFallbackException">Thrown when the stream contains malformed UTF-8.</exception>
-    public static T? Deserialize<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    public static T? Deserialize<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -531,8 +692,11 @@ public static class YamlSerializer
             using (var writer = new Utf8JsonWriter(buffer))
             {
                 using var reader = CreateStrictUtf8StreamReader(stream);
-                var parser = CreateParser(reader, yamlOptions);
-                YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                TranslateYamlExceptions(() =>
+                {
+                    var parser = CreateParser(reader, yamlOptions);
+                    YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                });
             }
 
             return JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo);
@@ -553,11 +717,11 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     /// <exception cref="DecoderFallbackException">Thrown when the stream contains malformed UTF-8.</exception>
     [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static T? Deserialize<T>(Stream stream, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null)
+    public static T? Deserialize<T>(Stream stream, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -568,8 +732,11 @@ public static class YamlSerializer
             using (var writer = new Utf8JsonWriter(buffer))
             {
                 using var reader = CreateStrictUtf8StreamReader(stream);
-                var parser = CreateParser(reader, yamlOptions);
-                YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                TranslateYamlExceptions(() =>
+                {
+                    var parser = CreateParser(reader, yamlOptions);
+                    YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                });
             }
 
             return JsonSerializer.Deserialize<T>(buffer.WrittenSpan, jsonOptions);
@@ -593,11 +760,11 @@ public static class YamlSerializer
     /// <param name="jsonOptions">The <see cref="JsonSerializerOptions"/> controlling .NET object deserialization.</param>
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the YAML input.</returns>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     /// <exception cref="DecoderFallbackException">Thrown when the input contains malformed UTF-8.</exception>
     [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static T? Deserialize<T>(ReadOnlyMemory<byte> utf8Yaml, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null)
+    public static T? Deserialize<T>(ReadOnlyMemory<byte> utf8Yaml, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
     {
         return Deserialize<T>(utf8Yaml.Span, jsonOptions, yamlOptions);
     }
@@ -617,9 +784,9 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     /// <exception cref="DecoderFallbackException">Thrown when the input contains malformed UTF-8.</exception>
-    public static T? Deserialize<T>(ReadOnlyMemory<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    public static T? Deserialize<T>(ReadOnlyMemory<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         return Deserialize(new ReadOnlySequence<byte>(utf8Yaml), jsonTypeInfo, yamlOptions);
     }
@@ -637,11 +804,11 @@ public static class YamlSerializer
     /// <param name="jsonOptions">The <see cref="JsonSerializerOptions"/> controlling .NET object deserialization.</param>
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the YAML input.</returns>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     /// <exception cref="DecoderFallbackException">Thrown when the input contains malformed UTF-8.</exception>
     [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static T? Deserialize<T>(ReadOnlySpan<byte> utf8Yaml, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null)
+    public static T? Deserialize<T>(ReadOnlySpan<byte> utf8Yaml, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
     {
         // The input span is staged in a pooled buffer (the YAML scanner reads the input more than
         // once, and a span cannot be re-read), then decoded incrementally.
@@ -657,8 +824,11 @@ public static class YamlSerializer
             using (var writer = new Utf8JsonWriter(buffer))
             {
                 using var reader = new SequenceTextReader(staging.WrittenMemory);
-                var parser = CreateParser(reader, yamlOptions);
-                YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                TranslateYamlExceptions(() =>
+                {
+                    var parser = CreateParser(reader, yamlOptions);
+                    YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                });
             }
 
             return JsonSerializer.Deserialize<T>(buffer.WrittenSpan, jsonOptions);
@@ -684,10 +854,18 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>An instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
-    public static T? Deserialize<T>(ReadOnlySequence<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    public static T? Deserialize<T>(ReadOnlySequence<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+        => Deserialize(utf8Yaml, jsonTypeInfo, yamlOptions, default);
+
+    private static T? Deserialize<T>(
+        ReadOnlySequence<byte> utf8Yaml,
+        JsonTypeInfo<T> jsonTypeInfo,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var buffer = new PooledBufferWriter();
 
@@ -695,9 +873,12 @@ public static class YamlSerializer
         {
             using (var writer = new Utf8JsonWriter(buffer))
             {
-                using var reader = new SequenceTextReader(utf8Yaml);
-                var parser = CreateParser(reader, yamlOptions);
-                YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                using var reader = new SequenceTextReader(utf8Yaml, cancellationToken);
+                TranslateYamlExceptions(() =>
+                {
+                    var parser = CreateParser(reader, yamlOptions);
+                    YamlToJsonConverter.Convert(parser, writer, yamlOptions, cancellationToken);
+                });
             }
 
             return JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo);
@@ -717,43 +898,102 @@ public static class YamlSerializer
     /// <param name="yamlOptions">The <see cref="YamlSerializerOptions"/> controlling YAML parsing.</param>
     /// <returns>The deserialized documents, in stream order. An empty stream produces an empty list.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="yaml"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid or uses unsupported YAML features.</exception>
-    public static List<T?> DeserializeDocuments<T>(string yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null)
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid or uses unsupported YAML features.</exception>
+    public static List<T?> DeserializeDocuments<T>(string yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
     {
         ArgumentNullException.ThrowIfNull(yaml);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
 
-        var results = new List<T?>();
+        using var reader = new StringReader(yaml);
+        return DeserializeDocumentsCore(reader, jsonTypeInfo, yamlOptions, default);
+    }
 
-        var parser = CreateParser(yaml, yamlOptions);
+    /// <summary>Deserializes the first document of a YAML stream using reflection based JSON metadata.</summary>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid or unsupported.</exception>
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    public static T? DeserializeFirstDocument<T>(string yaml, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(yaml);
 
-        while (true)
+        var buffer = new PooledBufferWriter();
+
+        try
         {
-            var buffer = new PooledBufferWriter();
-
-            try
+            using (var writer = new Utf8JsonWriter(buffer))
             {
-                bool hasDocument;
-
-                using (var writer = new Utf8JsonWriter(buffer))
+                TranslateYamlExceptions(() =>
                 {
-                    hasDocument = YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions);
-                }
-
-                if (!hasDocument)
-                {
-                    break;
-                }
-
-                results.Add(JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo));
+                    var parser = CreateParser(yaml, yamlOptions);
+                    if (!YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions))
+                    {
+                        throw new YamlException("The YAML input does not contain a document.");
+                    }
+                });
             }
-            finally
-            {
-                buffer.Dispose();
-            }
+
+            return JsonSerializer.Deserialize<T>(buffer.WrittenSpan, jsonOptions);
         }
+        finally
+        {
+            buffer.Dispose();
+        }
+    }
 
-        return results;
+    /// <summary>Deserializes all documents of a YAML stream using reflection based JSON metadata.</summary>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid or unsupported.</exception>
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    public static List<T?> DeserializeDocuments<T>(string yaml, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(yaml);
+
+        using var reader = new StringReader(yaml);
+        return DeserializeDocumentsCore<T>(reader, jsonOptions, yamlOptions, default);
+    }
+
+    /// <summary>Deserializes all YAML documents from the specified input.</summary>
+    public static List<T?> DeserializeDocuments<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        using var reader = CreateStrictUtf8StreamReader(stream);
+        return DeserializeDocumentsCore(reader, jsonTypeInfo, yamlOptions, default);
+    }
+
+    /// <summary>Deserializes all YAML documents from the specified input.</summary>
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    public static List<T?> DeserializeDocuments<T>(Stream stream, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var reader = CreateStrictUtf8StreamReader(stream);
+        return DeserializeDocumentsCore<T>(reader, jsonOptions, yamlOptions, default);
+    }
+
+    /// <summary>Deserializes all YAML documents from the specified input.</summary>
+    public static List<T?> DeserializeDocuments<T>(ReadOnlyMemory<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        using var reader = new SequenceTextReader(utf8Yaml);
+        return DeserializeDocumentsCore(reader, jsonTypeInfo, yamlOptions, default);
+    }
+
+    /// <summary>Deserializes all YAML documents from the specified input.</summary>
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    public static List<T?> DeserializeDocuments<T>(ReadOnlyMemory<byte> utf8Yaml, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
+    {
+        using var reader = new SequenceTextReader(utf8Yaml);
+        return DeserializeDocumentsCore<T>(reader, jsonOptions, yamlOptions, default);
+    }
+
+    /// <summary>Deserializes all YAML documents from the specified input.</summary>
+    public static List<T?> DeserializeDocuments<T>(ReadOnlySequence<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        using var reader = new SequenceTextReader(utf8Yaml);
+        return DeserializeDocumentsCore(reader, jsonTypeInfo, yamlOptions, default);
     }
 
     #endregion
@@ -766,7 +1006,8 @@ public static class YamlSerializer
     /// </summary>
     /// <remarks>
     /// The stream write is asynchronous and honors <paramref name="cancellationToken"/>. Object
-    /// serialization and YAML conversion are synchronous CPU work.
+    /// serialization is synchronous CPU work; YAML conversion checks cancellation while processing
+    /// tokens, and the stream write honors the token as well.
     /// </remarks>
     /// <typeparam name="T">The type of the value to serialize.</typeparam>
     /// <param name="stream">The stream to write YAML to. The stream is not closed or disposed.</param>
@@ -776,7 +1017,7 @@ public static class YamlSerializer
     /// <param name="cancellationToken">A token that cancels the stream write.</param>
     /// <returns>A task that completes when the YAML has been written.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    public static async Task SerializeAsync<T>(Stream stream, T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null, CancellationToken cancellationToken = default)
+    public static async Task SerializeAsync<T>(Stream stream, T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -794,7 +1035,7 @@ public static class YamlSerializer
 
             try
             {
-                JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, yamlBuffer, yamlOptions);
+                JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, yamlBuffer, yamlOptions, cancellationToken);
 
                 await stream.WriteAsync(yamlBuffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
             }
@@ -814,7 +1055,8 @@ public static class YamlSerializer
     /// </summary>
     /// <remarks>
     /// The stream write is asynchronous and honors <paramref name="cancellationToken"/>. Object
-    /// serialization and YAML conversion are synchronous CPU work.
+    /// serialization is synchronous CPU work; YAML conversion checks cancellation while processing
+    /// tokens, and the stream write honors the token as well.
     /// </remarks>
     /// <typeparam name="T">The type of the value to serialize.</typeparam>
     /// <param name="stream">The stream to write YAML to. The stream is not closed or disposed.</param>
@@ -826,7 +1068,7 @@ public static class YamlSerializer
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON serialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static async Task SerializeAsync<T>(Stream stream, T value, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null, CancellationToken cancellationToken = default)
+    public static async Task SerializeAsync<T>(Stream stream, T value, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -843,7 +1085,7 @@ public static class YamlSerializer
 
             try
             {
-                JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, yamlBuffer, yamlOptions);
+                JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, yamlBuffer, yamlOptions, cancellationToken);
 
                 await stream.WriteAsync(yamlBuffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
             }
@@ -875,11 +1117,28 @@ public static class YamlSerializer
     /// <param name="cancellationToken">A token checked before serialization begins.</param>
     /// <returns>A task that completes when the YAML has been written.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="writer"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    public static Task SerializeAsync<T>(IBufferWriter<byte> writer, T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null, CancellationToken cancellationToken = default)
+    public static Task SerializeAsync<T>(IBufferWriter<byte> writer, T value, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        Serialize(writer, value, jsonTypeInfo, yamlOptions);
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+
+        var jsonBuffer = new PooledBufferWriter();
+
+        try
+        {
+            using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
+            {
+                JsonSerializer.Serialize(jsonWriter, value, jsonTypeInfo);
+            }
+
+            JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, writer, yamlOptions, cancellationToken);
+        }
+        finally
+        {
+            jsonBuffer.Dispose();
+        }
 
         return Task.CompletedTask;
     }
@@ -890,8 +1149,9 @@ public static class YamlSerializer
     /// </summary>
     /// <remarks>
     /// The stream read is asynchronous and honors <paramref name="cancellationToken"/>. YAML
-    /// parsing and object deserialization are synchronous CPU work performed after the stream has
-    /// been read.
+    /// parsing and conversion are synchronous CPU work performed after the stream has been read,
+    /// with cancellation checked throughout token processing. JSON object deserialization remains
+    /// synchronous and is not independently cancellable.
     /// </remarks>
     /// <typeparam name="T">The type of the value to deserialize.</typeparam>
     /// <param name="stream">The stream to read YAML from. The stream is not closed or disposed.</param>
@@ -900,8 +1160,8 @@ public static class YamlSerializer
     /// <param name="cancellationToken">A token that cancels the stream read.</param>
     /// <returns>A task that completes with an instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> or <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
-    public static async Task<T?> DeserializeAsync<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null, CancellationToken cancellationToken = default)
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    public static async Task<T?> DeserializeAsync<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -923,8 +1183,11 @@ public static class YamlSerializer
                 using (var writer = new Utf8JsonWriter(buffer))
                 {
                     using var reader = new SequenceTextReader(yamlBuffer.WrittenMemory, cancellationToken);
-                    var parser = CreateParser(reader, yamlOptions);
-                    YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                    TranslateYamlExceptions(() =>
+                    {
+                        var parser = CreateParser(reader, yamlOptions);
+                        YamlToJsonConverter.Convert(parser, writer, yamlOptions, cancellationToken);
+                    });
                 }
 
                 return JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo);
@@ -946,8 +1209,9 @@ public static class YamlSerializer
     /// </summary>
     /// <remarks>
     /// The stream read is asynchronous and honors <paramref name="cancellationToken"/>. YAML
-    /// parsing and object deserialization are synchronous CPU work performed after the stream has
-    /// been read.
+    /// parsing and conversion are synchronous CPU work performed after the stream has been read,
+    /// with cancellation checked throughout token processing. JSON object deserialization remains
+    /// synchronous and is not independently cancellable.
     /// </remarks>
     /// <typeparam name="T">The type of the value to deserialize.</typeparam>
     /// <param name="stream">The stream to read YAML from. The stream is not closed or disposed.</param>
@@ -956,10 +1220,10 @@ public static class YamlSerializer
     /// <param name="cancellationToken">A token that cancels the stream read.</param>
     /// <returns>A task that completes with an instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
     [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
-    public static async Task<T?> DeserializeAsync<T>(Stream stream, JsonSerializerOptions? jsonOptions = null, YamlSerializerOptions? yamlOptions = null, CancellationToken cancellationToken = default)
+    public static async Task<T?> DeserializeAsync<T>(Stream stream, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -976,8 +1240,11 @@ public static class YamlSerializer
                 using (var writer = new Utf8JsonWriter(buffer))
                 {
                     using var reader = new SequenceTextReader(yamlBuffer.WrittenMemory, cancellationToken);
-                    var parser = CreateParser(reader, yamlOptions);
-                    YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                    TranslateYamlExceptions(() =>
+                    {
+                        var parser = CreateParser(reader, yamlOptions);
+                        YamlToJsonConverter.Convert(parser, writer, yamlOptions, cancellationToken);
+                    });
                 }
 
                 return JsonSerializer.Deserialize<T>(buffer.WrittenSpan, jsonOptions);
@@ -1009,12 +1276,14 @@ public static class YamlSerializer
     /// <param name="cancellationToken">A token checked before parsing begins.</param>
     /// <returns>A task that completes with an instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
-    public static Task<T?> DeserializeAsync<T>(ReadOnlyMemory<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null, CancellationToken cancellationToken = default)
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    public static Task<T?> DeserializeAsync<T>(ReadOnlyMemory<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        return Task.FromResult(Deserialize(utf8Yaml, jsonTypeInfo, yamlOptions));
+        return Task.FromResult(Deserialize(
+            new ReadOnlySequence<byte>(utf8Yaml),
+            jsonTypeInfo,
+            yamlOptions,
+            cancellationToken));
     }
 
     /// <summary>
@@ -1033,15 +1302,308 @@ public static class YamlSerializer
     /// <param name="cancellationToken">A token checked before parsing begins.</param>
     /// <returns>A task that completes with an instance of <typeparamref name="T"/> populated from the YAML input.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jsonTypeInfo"/> is null.</exception>
-    /// <exception cref="YamlException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
-    public static Task<T?> DeserializeAsync<T>(ReadOnlySequence<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions = null, CancellationToken cancellationToken = default)
+    /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
+    public static Task<T?> DeserializeAsync<T>(ReadOnlySequence<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Deserialize(utf8Yaml, jsonTypeInfo, yamlOptions, cancellationToken));
+    }
 
-        return Task.FromResult(Deserialize(utf8Yaml, jsonTypeInfo, yamlOptions));
+    /// <summary>Asynchronously deserializes all YAML documents from a stream.</summary>
+    public static async Task<List<T?>> DeserializeDocumentsAsync<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+
+        var yamlBuffer = new PooledBufferWriter();
+        try
+        {
+            await stream.CopyToAsync(new PooledBufferStream(yamlBuffer), cancellationToken).ConfigureAwait(false);
+            using var reader = new SequenceTextReader(yamlBuffer.WrittenMemory, cancellationToken);
+            return DeserializeDocumentsCore(reader, jsonTypeInfo, yamlOptions, cancellationToken);
+        }
+        finally
+        {
+            yamlBuffer.Dispose();
+        }
+    }
+
+    /// <summary>Asynchronously deserializes all YAML documents from a stream.</summary>
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code. Use the overload accepting a JsonTypeInfo<T> for trimming and Native AOT support.")]
+    public static async Task<List<T?>> DeserializeDocumentsAsync<T>(Stream stream, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+
+        var yamlBuffer = new PooledBufferWriter();
+        try
+        {
+            await stream.CopyToAsync(new PooledBufferStream(yamlBuffer), cancellationToken).ConfigureAwait(false);
+            using var reader = new SequenceTextReader(yamlBuffer.WrittenMemory, cancellationToken);
+            return DeserializeDocumentsCore<T>(reader, jsonOptions, yamlOptions, cancellationToken);
+        }
+        finally
+        {
+            yamlBuffer.Dispose();
+        }
+    }
+
+    private static void SerializeDocumentsToWriter<T>(
+        IBufferWriter<byte> writer,
+        IEnumerable<T> values,
+        JsonTypeInfo<T> jsonTypeInfo,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        var documentOptions = (yamlOptions ?? new YamlSerializerOptions()).Clone();
+        documentOptions.EmitDocumentStart = true;
+
+        foreach (var value in values)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var jsonBuffer = new PooledBufferWriter();
+            using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
+            {
+                JsonSerializer.Serialize(jsonWriter, value, jsonTypeInfo);
+            }
+
+            JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, writer, documentOptions, cancellationToken);
+        }
+    }
+
+    private static void SerializeDocumentsToStream<T>(
+        Stream stream,
+        IEnumerable<T> values,
+        JsonTypeInfo<T> jsonTypeInfo,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
+    {
+        using var writer = new StreamBufferWriter(stream);
+        SerializeDocumentsToWriter(writer, values, jsonTypeInfo, yamlOptions, cancellationToken);
+    }
+
+    [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON serialization may require dynamic code.")]
+    private static void SerializeDocumentsToStream<T>(
+        Stream stream,
+        IEnumerable<T> values,
+        JsonSerializerOptions? jsonOptions,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        var documentOptions = (yamlOptions ?? new YamlSerializerOptions()).Clone();
+        documentOptions.EmitDocumentStart = true;
+        using var writer = new StreamBufferWriter(stream);
+
+        foreach (var value in values)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var jsonBuffer = new PooledBufferWriter();
+            using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
+            {
+                JsonSerializer.Serialize(jsonWriter, value, jsonOptions);
+            }
+
+            JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, writer, documentOptions, cancellationToken);
+        }
+    }
+
+    private sealed class StreamBufferWriter(Stream stream) : IBufferWriter<byte>, IDisposable
+    {
+        private const int DefaultCapacity = 16 * 1024;
+        private byte[] _buffer = ArrayPool<byte>.Shared.Rent(DefaultCapacity);
+
+        public void Advance(int count)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(count, _buffer.Length);
+            stream.Write(_buffer, 0, count);
+        }
+
+        public Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            EnsureCapacity(sizeHint);
+            return _buffer;
+        }
+
+        public Span<byte> GetSpan(int sizeHint = 0) => GetMemory(sizeHint).Span;
+
+        public void Dispose()
+        {
+            ArrayPool<byte>.Shared.Return(_buffer);
+            _buffer = [];
+        }
+
+        private void EnsureCapacity(int sizeHint)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
+            var capacity = Math.Max(DefaultCapacity, sizeHint);
+            if (_buffer.Length >= capacity) return;
+
+            var next = ArrayPool<byte>.Shared.Rent(capacity);
+            ArrayPool<byte>.Shared.Return(_buffer);
+            _buffer = next;
+        }
+    }
+
+    private static T? DeserializeFirstDocumentCore<T>(
+        TextReader reader,
+        JsonTypeInfo<T> jsonTypeInfo,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
+    {
+        using (reader)
+        {
+            var buffer = new PooledBufferWriter();
+            try
+            {
+                using (var writer = new Utf8JsonWriter(buffer))
+                {
+                    var parser = TranslateYamlExceptions(() => CreateParser(reader, yamlOptions));
+                    if (!TranslateYamlExceptions(() => YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions, cancellationToken)))
+                    {
+                        throw new YamlSerializationException("The YAML input does not contain a document.");
+                    }
+                }
+                return JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo);
+            }
+            finally
+            {
+                buffer.Dispose();
+            }
+        }
+    }
+
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code.")]
+    private static T? DeserializeFirstDocumentCore<T>(
+        TextReader reader,
+        JsonSerializerOptions? jsonOptions,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
+    {
+        using (reader)
+        {
+            var buffer = new PooledBufferWriter();
+            try
+            {
+                using (var writer = new Utf8JsonWriter(buffer))
+                {
+                    var parser = TranslateYamlExceptions(() => CreateParser(reader, yamlOptions));
+                    if (!TranslateYamlExceptions(() => YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions, cancellationToken)))
+                    {
+                        throw new YamlSerializationException("The YAML input does not contain a document.");
+                    }
+                }
+                return JsonSerializer.Deserialize<T>(buffer.WrittenSpan, jsonOptions);
+            }
+            finally
+            {
+                buffer.Dispose();
+            }
+        }
+    }
+
+    private static List<T?> DeserializeDocumentsCore<T>(TextReader reader, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
+    {
+        var results = new List<T?>();
+        var parser = TranslateYamlExceptions(() => CreateParser(reader, yamlOptions));
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var buffer = new PooledBufferWriter();
+
+            try
+            {
+                bool hasDocument;
+                using (var writer = new Utf8JsonWriter(buffer))
+                {
+                    hasDocument = TranslateYamlExceptions(() =>
+                        YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions, cancellationToken));
+                }
+
+                if (!hasDocument)
+                {
+                    break;
+                }
+
+                results.Add(JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo));
+            }
+            finally
+            {
+                buffer.Dispose();
+            }
+        }
+
+        return results;
+    }
+
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code.")]
+    private static List<T?> DeserializeDocumentsCore<T>(TextReader reader, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
+    {
+        var results = new List<T?>();
+        var parser = TranslateYamlExceptions(() => CreateParser(reader, yamlOptions));
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var buffer = new PooledBufferWriter();
+
+            try
+            {
+                bool hasDocument;
+                using (var writer = new Utf8JsonWriter(buffer))
+                {
+                    hasDocument = TranslateYamlExceptions(() =>
+                        YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions, cancellationToken));
+                }
+
+                if (!hasDocument)
+                {
+                    break;
+                }
+
+                results.Add(JsonSerializer.Deserialize<T>(buffer.WrittenSpan, jsonOptions));
+            }
+            finally
+            {
+                buffer.Dispose();
+            }
+        }
+
+        return results;
     }
 
     #endregion
+
+    private static T TranslateYamlExceptions<T>(Func<T> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (YamlSerializationException)
+        {
+            throw;
+        }
+        catch (YamlException exception)
+        {
+            throw YamlExceptionTranslator.Translate(exception);
+        }
+    }
+
+    private static void TranslateYamlExceptions(Action action)
+    {
+        TranslateYamlExceptions(() =>
+        {
+            action();
+            return 0;
+        });
+    }
 
     private static StreamReader CreateStrictUtf8StreamReader(Stream stream)
     {
@@ -1067,7 +1629,7 @@ public static class YamlSerializer
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
             detectEncodingFromByteOrderMarks: false,
             bufferSize: 1024,
-            leaveOpen: false);
+            leaveOpen: true);
     }
 
     private static IParser CreateParser(string yaml, YamlSerializerOptions? yamlOptions)
@@ -1079,8 +1641,6 @@ public static class YamlSerializer
     {
         var parser = new Parser(reader);
 
-        return new AliasExpandingParser(
-            parser,
-            yamlOptions?.MaxAliasExpansionEvents ?? YamlSerializerOptions.DefaultMaxAliasExpansionEvents);
+        return new AliasExpandingParser(parser, 1_000_000);
     }
 }

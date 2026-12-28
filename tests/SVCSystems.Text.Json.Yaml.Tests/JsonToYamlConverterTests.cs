@@ -120,6 +120,26 @@ public partial class JsonToYamlConverterTests
             .Message.ShouldContain("duplicate property name 'a'");
     }
 
+    private sealed class CancelingTextWriter(CancellationTokenSource source) : StringWriter
+    {
+        public override void Write(char value)
+        {
+            base.Write(value);
+            source.Cancel();
+        }
+    }
+
+    [Fact]
+    public void ConversionHonorsCancellation()
+    {
+        using var source = new CancellationTokenSource();
+        using var output = new CancelingTextWriter(source);
+        var json = SerializeToJsonBytes("""{"first":1,"second":2,"third":3}""");
+
+        Should.Throw<OperationCanceledException>(() =>
+            JsonToYamlConverter.Convert(json, output, cancellationToken: source.Token));
+    }
+
     [Fact]
     public void RejectsNestedDuplicateJsonObjectProperties()
     {

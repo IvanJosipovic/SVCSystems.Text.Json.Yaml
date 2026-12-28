@@ -38,6 +38,8 @@ internal sealed class PooledBufferWriter : IBufferWriter<byte>, IDisposable
 
     public Memory<byte> GetMemory(int sizeHint = 0) => GetBuffer(sizeHint).AsMemory(_written);
 
+    public void Clear() => _written = 0;
+
     public Span<byte> GetSpan(int sizeHint = 0) => GetBuffer(sizeHint).AsSpan(_written);
 
     private byte[] GetBuffer(int sizeHint)
