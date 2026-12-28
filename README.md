@@ -350,7 +350,7 @@ Explicitly rejected with a descriptive error (including line/column where possib
 - Multiple documents in a single `Deserialize` call (use `DeserializeFirstDocument` or
   `DeserializeDocuments`)
 - Version directives outside the selected profile (`1.2` for YAML 1.2 mode; `1.1` or `1.2` for Kubernetes mode)
-- JSON materialization uses the depth configured by `JsonSerializerOptions`; alias expansion has an internal safety cap.
+- JSON materialization uses the depth configured by `JsonSerializerOptions`; alias replay and active anchor buffering each have internal event safety caps.
 
 There is no document-count or input-byte cap. Applications handling untrusted input should bound
 the input stream at the hosting layer.
@@ -446,7 +446,10 @@ var config2 = await YamlSerializer.DeserializeAsync(yamlBytes, ConfigJsonContext
 
 The pipeline is `object → JSON (System.Text.Json) → YAML (token bridge)`. JSON and YAML output use
 pooled buffers, and `IBufferWriter<byte>` serialization writes UTF-8 directly to the caller's
-writer. String and stream serialization stage the complete document before returning or writing it.
+writer. Pre-size reusable buffer writers when possible: initial capacity growth belongs to the
+caller and is included in cold-sink benchmarks. String and single-document stream serialization
+stage the complete document before returning or writing it. Multi-document streams write each
+converted document directly without an intermediate returned `byte[]`.
 
 Deserialization decodes UTF-8 incrementally and does not materialize the entire input as a UTF-16
 string. Async stream overloads still stage UTF-8 input because the YAML scanner needs to revisit it.

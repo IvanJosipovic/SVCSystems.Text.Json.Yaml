@@ -59,5 +59,6 @@ public sealed class LargeScalarDocument
 [JsonSerializable(typeof(KubeManifest))]
 [JsonSerializable(typeof(ItemList))]
 [JsonSerializable(typeof(LargeScalarDocument))]
+[JsonSerializable(typeof(System.Text.Json.JsonElement))]
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 internal sealed partial class BenchmarkJsonContext : JsonSerializerContext;

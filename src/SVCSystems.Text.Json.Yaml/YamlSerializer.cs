@@ -447,10 +447,7 @@ public static partial class YamlSerializer
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
 
-        foreach (var document in SerializeDocumentBytes(values, jsonTypeInfo, yamlOptions, default))
-        {
-            WriteAll(stream, document.Span);
-        }
+        SerializeDocumentsToStream(stream, values, jsonTypeInfo, yamlOptions, default);
     }
 
     /// <summary>Serializes multiple values as documents to a UTF-8 stream using reflection based JSON metadata.</summary>
@@ -461,10 +458,7 @@ public static partial class YamlSerializer
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(values);
 
-        foreach (var document in SerializeDocumentBytes(values, jsonOptions, yamlOptions, default))
-        {
-            WriteAll(stream, document.Span);
-        }
+        SerializeDocumentsToStream(stream, values, jsonOptions, yamlOptions, default);
     }
 
     /// <summary>Serializes multiple values as documents to an UTF-8 buffer using a JSON contract.</summary>
@@ -474,20 +468,37 @@ public static partial class YamlSerializer
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
 
-        foreach (var document in SerializeDocumentBytes(values, jsonTypeInfo, yamlOptions, default))
-        {
-            document.Span.CopyTo(writer.GetSpan(document.Length));
-            writer.Advance(document.Length);
-        }
+        SerializeDocumentsToWriter(writer, values, jsonTypeInfo, yamlOptions, default);
     }
 
     /// <summary>Asynchronously serializes multiple values as documents to a UTF-8 stream using a JSON contract.</summary>
     public static async Task SerializeDocumentsAsync<T>(Stream stream, IEnumerable<T> values, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        foreach (var document in SerializeDocumentBytes(values, jsonTypeInfo, yamlOptions, cancellationToken))
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        var documentOptions = (yamlOptions ?? new YamlSerializerOptions()).Clone();
+        documentOptions.EmitDocumentStart = true;
+        var yamlBuffer = new PooledBufferWriter();
+        try
         {
-            await WriteAllAsync(stream, document, cancellationToken).ConfigureAwait(false);
+            foreach (var value in values)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var jsonBuffer = new PooledBufferWriter();
+                using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
+                {
+                    JsonSerializer.Serialize(jsonWriter, value, jsonTypeInfo);
+                }
+
+                yamlBuffer.Clear();
+                JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, yamlBuffer, documentOptions, cancellationToken);
+                await stream.WriteAsync(yamlBuffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            yamlBuffer.Dispose();
         }
     }
 
@@ -497,9 +508,29 @@ public static partial class YamlSerializer
     public static async Task SerializeDocumentsAsync<T>(Stream stream, IEnumerable<T> values, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        foreach (var document in SerializeDocumentBytes(values, jsonOptions, yamlOptions, cancellationToken))
+        ArgumentNullException.ThrowIfNull(values);
+        var documentOptions = (yamlOptions ?? new YamlSerializerOptions()).Clone();
+        documentOptions.EmitDocumentStart = true;
+        var yamlBuffer = new PooledBufferWriter();
+        try
         {
-            await WriteAllAsync(stream, document, cancellationToken).ConfigureAwait(false);
+            foreach (var value in values)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var jsonBuffer = new PooledBufferWriter();
+                using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
+                {
+                    JsonSerializer.Serialize(jsonWriter, value, jsonOptions);
+                }
+
+                yamlBuffer.Clear();
+                JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, yamlBuffer, documentOptions, cancellationToken);
+                await stream.WriteAsync(yamlBuffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            yamlBuffer.Dispose();
         }
     }
 
@@ -619,6 +650,23 @@ public static partial class YamlSerializer
         {
             buffer.Dispose();
         }
+    }
+
+    /// <summary>Deserializes the first YAML document from a UTF-8 stream.</summary>
+    public static T? DeserializeFirstDocument<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        return DeserializeFirstDocumentCore(CreateStrictUtf8StreamReader(stream), jsonTypeInfo, yamlOptions, default);
+    }
+
+    /// <summary>Deserializes the first YAML document from a UTF-8 stream.</summary>
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code.")]
+    public static T? DeserializeFirstDocument<T>(Stream stream, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        return DeserializeFirstDocumentCore<T>(CreateStrictUtf8StreamReader(stream), jsonOptions, yamlOptions, default);
     }
 
     /// <summary>
@@ -808,8 +856,16 @@ public static partial class YamlSerializer
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="jsonTypeInfo"/> is null.</exception>
     /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     public static T? Deserialize<T>(ReadOnlySequence<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions)
+        => Deserialize(utf8Yaml, jsonTypeInfo, yamlOptions, default);
+
+    private static T? Deserialize<T>(
+        ReadOnlySequence<byte> utf8Yaml,
+        JsonTypeInfo<T> jsonTypeInfo,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var buffer = new PooledBufferWriter();
 
@@ -817,11 +873,11 @@ public static partial class YamlSerializer
         {
             using (var writer = new Utf8JsonWriter(buffer))
             {
-                using var reader = new SequenceTextReader(utf8Yaml);
+                using var reader = new SequenceTextReader(utf8Yaml, cancellationToken);
                 TranslateYamlExceptions(() =>
                 {
                     var parser = CreateParser(reader, yamlOptions);
-                    YamlToJsonConverter.Convert(parser, writer, yamlOptions);
+                    YamlToJsonConverter.Convert(parser, writer, yamlOptions, cancellationToken);
                 });
             }
 
@@ -1223,9 +1279,11 @@ public static partial class YamlSerializer
     /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     public static Task<T?> DeserializeAsync<T>(ReadOnlyMemory<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        return Task.FromResult(Deserialize(utf8Yaml, jsonTypeInfo, yamlOptions));
+        return Task.FromResult(Deserialize(
+            new ReadOnlySequence<byte>(utf8Yaml),
+            jsonTypeInfo,
+            yamlOptions,
+            cancellationToken));
     }
 
     /// <summary>
@@ -1247,9 +1305,7 @@ public static partial class YamlSerializer
     /// <exception cref="YamlSerializationException">Thrown when the YAML is invalid, uses unsupported YAML features, or contains multiple documents.</exception>
     public static Task<T?> DeserializeAsync<T>(ReadOnlySequence<byte> utf8Yaml, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        return Task.FromResult(Deserialize(utf8Yaml, jsonTypeInfo, yamlOptions));
+        return Task.FromResult(Deserialize(utf8Yaml, jsonTypeInfo, yamlOptions, cancellationToken));
     }
 
     /// <summary>Asynchronously deserializes all YAML documents from a stream.</summary>
@@ -1291,25 +1347,12 @@ public static partial class YamlSerializer
         }
     }
 
-    private static void WriteAll(Stream stream, ReadOnlySpan<byte> bytes)
-    {
-        while (!bytes.IsEmpty)
-        {
-            stream.Write(bytes[..Math.Min(bytes.Length, 81920)]);
-            bytes = bytes[Math.Min(bytes.Length, 81920)..];
-        }
-    }
-
-    private static async Task WriteAllAsync(Stream stream, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
-    {
-        while (!bytes.IsEmpty)
-        {
-            await stream.WriteAsync(bytes[..Math.Min(bytes.Length, 81920)], cancellationToken).ConfigureAwait(false);
-            bytes = bytes[Math.Min(bytes.Length, 81920)..];
-        }
-    }
-
-    private static IEnumerable<ReadOnlyMemory<byte>> SerializeDocumentBytes<T>(IEnumerable<T> values, JsonTypeInfo<T> jsonTypeInfo, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
+    private static void SerializeDocumentsToWriter<T>(
+        IBufferWriter<byte> writer,
+        IEnumerable<T> values,
+        JsonTypeInfo<T> jsonTypeInfo,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(jsonTypeInfo);
@@ -1319,43 +1362,146 @@ public static partial class YamlSerializer
         foreach (var value in values)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var jsonBuffer = new PooledBufferWriter();
-            try
+            using var jsonBuffer = new PooledBufferWriter();
+            using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
             {
-                using var writer = new Utf8JsonWriter(jsonBuffer);
-                JsonSerializer.Serialize(writer, value, jsonTypeInfo);
-                writer.Flush();
-                yield return JsonToYamlConverter.ConvertToUtf8Bytes(jsonBuffer.WrittenSpan, documentOptions, cancellationToken);
+                JsonSerializer.Serialize(jsonWriter, value, jsonTypeInfo);
             }
-            finally
-            {
-                jsonBuffer.Dispose();
-            }
+
+            JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, writer, documentOptions, cancellationToken);
         }
+    }
+
+    private static void SerializeDocumentsToStream<T>(
+        Stream stream,
+        IEnumerable<T> values,
+        JsonTypeInfo<T> jsonTypeInfo,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
+    {
+        using var writer = new StreamBufferWriter(stream);
+        SerializeDocumentsToWriter(writer, values, jsonTypeInfo, yamlOptions, cancellationToken);
     }
 
     [RequiresUnreferencedCode("JSON serialization uses reflection and cannot be statically analyzed.")]
     [RequiresDynamicCode("JSON serialization may require dynamic code.")]
-    private static IEnumerable<ReadOnlyMemory<byte>> SerializeDocumentBytes<T>(IEnumerable<T> values, JsonSerializerOptions? jsonOptions, YamlSerializerOptions? yamlOptions, CancellationToken cancellationToken)
+    private static void SerializeDocumentsToStream<T>(
+        Stream stream,
+        IEnumerable<T> values,
+        JsonSerializerOptions? jsonOptions,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(values);
         var documentOptions = (yamlOptions ?? new YamlSerializerOptions()).Clone();
         documentOptions.EmitDocumentStart = true;
+        using var writer = new StreamBufferWriter(stream);
 
         foreach (var value in values)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var jsonBuffer = new PooledBufferWriter();
+            using var jsonBuffer = new PooledBufferWriter();
+            using (var jsonWriter = new Utf8JsonWriter(jsonBuffer))
+            {
+                JsonSerializer.Serialize(jsonWriter, value, jsonOptions);
+            }
+
+            JsonToYamlConverter.Convert(jsonBuffer.WrittenSpan, writer, documentOptions, cancellationToken);
+        }
+    }
+
+    private sealed class StreamBufferWriter(Stream stream) : IBufferWriter<byte>, IDisposable
+    {
+        private const int DefaultCapacity = 16 * 1024;
+        private byte[] _buffer = ArrayPool<byte>.Shared.Rent(DefaultCapacity);
+
+        public void Advance(int count)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(count, _buffer.Length);
+            stream.Write(_buffer, 0, count);
+        }
+
+        public Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            EnsureCapacity(sizeHint);
+            return _buffer;
+        }
+
+        public Span<byte> GetSpan(int sizeHint = 0) => GetMemory(sizeHint).Span;
+
+        public void Dispose()
+        {
+            ArrayPool<byte>.Shared.Return(_buffer);
+            _buffer = [];
+        }
+
+        private void EnsureCapacity(int sizeHint)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
+            var capacity = Math.Max(DefaultCapacity, sizeHint);
+            if (_buffer.Length >= capacity) return;
+
+            var next = ArrayPool<byte>.Shared.Rent(capacity);
+            ArrayPool<byte>.Shared.Return(_buffer);
+            _buffer = next;
+        }
+    }
+
+    private static T? DeserializeFirstDocumentCore<T>(
+        TextReader reader,
+        JsonTypeInfo<T> jsonTypeInfo,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
+    {
+        using (reader)
+        {
+            var buffer = new PooledBufferWriter();
             try
             {
-                using var writer = new Utf8JsonWriter(jsonBuffer);
-                JsonSerializer.Serialize(writer, value, jsonOptions);
-                writer.Flush();
-                yield return JsonToYamlConverter.ConvertToUtf8Bytes(jsonBuffer.WrittenSpan, documentOptions, cancellationToken);
+                using (var writer = new Utf8JsonWriter(buffer))
+                {
+                    var parser = TranslateYamlExceptions(() => CreateParser(reader, yamlOptions));
+                    if (!TranslateYamlExceptions(() => YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions, cancellationToken)))
+                    {
+                        throw new YamlSerializationException("The YAML input does not contain a document.");
+                    }
+                }
+                return JsonSerializer.Deserialize(buffer.WrittenSpan, jsonTypeInfo);
             }
             finally
             {
-                jsonBuffer.Dispose();
+                buffer.Dispose();
+            }
+        }
+    }
+
+    [RequiresUnreferencedCode("JSON deserialization uses reflection and cannot be statically analyzed.")]
+    [RequiresDynamicCode("JSON deserialization may require dynamic code.")]
+    private static T? DeserializeFirstDocumentCore<T>(
+        TextReader reader,
+        JsonSerializerOptions? jsonOptions,
+        YamlSerializerOptions? yamlOptions,
+        CancellationToken cancellationToken)
+    {
+        using (reader)
+        {
+            var buffer = new PooledBufferWriter();
+            try
+            {
+                using (var writer = new Utf8JsonWriter(buffer))
+                {
+                    var parser = TranslateYamlExceptions(() => CreateParser(reader, yamlOptions));
+                    if (!TranslateYamlExceptions(() => YamlToJsonConverter.ConvertNextDocument(parser, writer, yamlOptions, cancellationToken)))
+                    {
+                        throw new YamlSerializationException("The YAML input does not contain a document.");
+                    }
+                }
+                return JsonSerializer.Deserialize<T>(buffer.WrittenSpan, jsonOptions);
+            }
+            finally
+            {
+                buffer.Dispose();
             }
         }
     }
@@ -1483,7 +1629,7 @@ public static partial class YamlSerializer
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
             detectEncodingFromByteOrderMarks: false,
             bufferSize: 1024,
-            leaveOpen: false);
+            leaveOpen: true);
     }
 
     private static IParser CreateParser(string yaml, YamlSerializerOptions? yamlOptions)

@@ -122,6 +122,11 @@ SVCSystems.Text.Json.Yaml.YamlStringStyle.Literal = 1 -> SVCSystems.Text.Json.Ya
 static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Collections.Generic.List<T?>!
 static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions) -> System.Collections.Generic.List<T?>!
 static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(string! yaml) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
 static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
 static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions) -> T?
 static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(string! yaml) -> T?

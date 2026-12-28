@@ -89,6 +89,13 @@ public partial class KubernetesCompatibilityTests
     }
 
     [Fact]
+    public void KubernetesModeKeepsExplicitDuplicatePolicy()
+    {
+        Should.Throw<YamlSerializationException>(() => Deserialize("a: first\na: second"))
+            .Message.ShouldContain("duplicate mapping key");
+    }
+
+    [Fact]
     public void LastWinsModeMatchesKubernetesDuplicateAndProjectedKeyBehavior()
     {
         var options = new YamlSerializerOptions
@@ -101,6 +108,43 @@ public partial class KubernetesCompatibilityTests
 
         value.GetProperty("1").GetString().ShouldBe("string");
         value.GetProperty("a").GetString().ShouldBe("second");
+    }
+
+    [Theory]
+    [InlineData("value: !!bool yes", "true")]
+    [InlineData("value: !!int 0777", "511")]
+    [InlineData("value: !!float 1", "1.0")]
+    [InlineData("value: !!timestamp 2026-01-01T00:00:00Z", "\"2026-01-01T00:00:00Z\"")]
+    public void MatchesKubernetesExplicitTags(string yaml, string expectedJsonValue)
+    {
+        Deserialize(yaml).GetProperty("value").GetRawText().ShouldBe(expectedJsonValue);
+    }
+
+    [Theory]
+    [InlineData("value: NULL", "null")]
+    [InlineData("value: Null", "null")]
+    [InlineData("value: ~", "null")]
+    [InlineData("value:", "null")]
+    public void MatchesKubernetesNullForms(string yaml, string expectedJsonValue)
+    {
+        Deserialize(yaml).GetProperty("value").GetRawText().ShouldBe(expectedJsonValue);
+    }
+
+    [Fact]
+    public void MatchesKubernetesProjectedKeyAndBinaryBehavior()
+    {
+        var value = Deserialize("""
+            true: bool
+            01: leading
+            08: decimal
+            invalidUtf8: !!binary /w==
+            """);
+
+        value.GetProperty("true").GetString().ShouldBe("bool");
+        value.GetProperty("1").GetString().ShouldBe("leading");
+        value.GetProperty("8").GetString().ShouldBe("decimal");
+        value.GetProperty("invalidUtf8").GetString().ShouldBe("\uFFFD");
+        Should.Throw<YamlSerializationException>(() => Deserialize("value: !!binary invalid"));
     }
 
     [Fact]

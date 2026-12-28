@@ -36,6 +36,7 @@ internal static class JsonToYamlConverter
         }
 
         public CancellationToken CancellationToken { get; }
+        public bool CanBeCanceled => CancellationToken.CanBeCanceled;
         public MappingStyle MappingStyle { get; }
         public SequenceStyle SequenceStyle { get; }
         public YamlScalarSchema Schema { get; }
@@ -87,7 +88,7 @@ internal static class JsonToYamlConverter
 
     public static void Convert(ReadOnlySpan<byte> utf8Json, TextWriter output, YamlSerializerOptions? options = null, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        if (cancellationToken.CanBeCanceled) cancellationToken.ThrowIfCancellationRequested();
         var context = new EmitterContext(options, cancellationToken);
         var emitter = new Emitter(output, CreateEmitterSettings(options));
 
@@ -126,7 +127,7 @@ internal static class JsonToYamlConverter
 
     private static void ConvertNode(ref Utf8JsonReader reader, IEmitter emitter, EmitterContext context)
     {
-        context.CancellationToken.ThrowIfCancellationRequested();
+        if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
 
         switch (reader.TokenType)
         {
@@ -137,7 +138,7 @@ internal static class JsonToYamlConverter
 
                 while (reader.Read())
                 {
-                    context.CancellationToken.ThrowIfCancellationRequested();
+                    if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
                     if (reader.TokenType == JsonTokenType.EndObject)
                     {
                         break;
@@ -169,7 +170,7 @@ internal static class JsonToYamlConverter
 
                 while (reader.Read())
                 {
-                    context.CancellationToken.ThrowIfCancellationRequested();
+                    if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
                     if (reader.TokenType == JsonTokenType.EndArray)
                     {
                         break;
@@ -209,7 +210,7 @@ internal static class JsonToYamlConverter
     /// </summary>
     private static void WriteKeyScalar(IEmitter emitter, string value, EmitterContext context)
     {
-        context.CancellationToken.ThrowIfCancellationRequested();
+        if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
         if (value == "<<"
             || value.Contains('\n')
             || value.Contains('\r')
@@ -229,7 +230,7 @@ internal static class JsonToYamlConverter
 
     private static void WriteScalar(IEmitter emitter, string value, EmitterContext context)
     {
-        context.CancellationToken.ThrowIfCancellationRequested();
+        if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
         if (value.Contains('\r'))
         {
             // YAML normalizes literal line breaks; escape CR characters to preserve JSON text.
@@ -277,6 +278,6 @@ internal static class JsonToYamlConverter
             }
         }
 
-        return Encoding.UTF8.GetString(reader.ValueSpan.ToArray());
+        return Encoding.UTF8.GetString(reader.ValueSpan);
     }
 }

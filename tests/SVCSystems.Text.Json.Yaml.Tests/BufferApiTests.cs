@@ -560,6 +560,40 @@ public partial class BufferApiTests
                 .GetAwaiter().GetResult());
     }
 
+    [Fact]
+    public void DeserializeFirstDocumentFromStream()
+    {
+        using var stream = new MemoryStream(Utf8("---\nName: Jane\nAge: 42\n---\nName: John\n"));
+        var result = YamlSerializer.DeserializeFirstDocument(stream, TypeInfo(x => x.Person));
+
+        result.ShouldNotBeNull();
+        result.Name.ShouldBe("Jane");
+        stream.CanRead.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void DeserializeFirstDocumentFromStreamInReflectionMode()
+    {
+        ReflectionOnlyTests.SkipWhenReflectionUnavailable();
+        using var stream = new MemoryStream(Utf8("---\nname: Jane\nage: 42\n---\nname: John\n"));
+
+        var result = YamlSerializer.DeserializeFirstDocument<Person>(stream, CamelCase);
+
+        result.ShouldNotBeNull();
+        result.Name.ShouldBe("Jane");
+        stream.CanRead.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task AsyncMemoryDeserializationCancelsDuringConversion()
+    {
+        var yaml = string.Join("\n", Enumerable.Range(0, 50_000).Select(i => $"- value: {i}"));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(1));
+
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            YamlSerializer.DeserializeAsync(Utf8(yaml), TypeInfo(x => x.JsonElement), cts.Token));
+    }
+
     #endregion
 
     #region DeserializeAsync(Stream) re-route

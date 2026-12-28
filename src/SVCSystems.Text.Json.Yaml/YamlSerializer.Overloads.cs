@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace SVCSystems.Text.Json.Yaml;
 
-    public static partial class YamlSerializer
+public static partial class YamlSerializer
 {
     private const string ReflectionWarning = "JSON serialization may require reflection or dynamic code. Use a JsonTypeInfo<T> overload for trimming and Native AOT support.";
 
@@ -113,6 +113,17 @@ namespace SVCSystems.Text.Json.Yaml;
 
     /// <summary>Deserializes the first YAML document using a JSON contract.</summary>
     public static T? DeserializeFirstDocument<T>(string yaml, JsonTypeInfo<T> jsonTypeInfo) => DeserializeFirstDocument(yaml, jsonTypeInfo, null);
+
+    /// <summary>Deserializes the first YAML document from a stream using default options.</summary>
+    [RequiresUnreferencedCode(ReflectionWarning), RequiresDynamicCode(ReflectionWarning)]
+    public static T? DeserializeFirstDocument<T>(Stream stream) => DeserializeFirstDocument<T>(stream, (JsonSerializerOptions?)null, null);
+
+    /// <summary>Deserializes the first YAML document from a stream using JSON options.</summary>
+    [RequiresUnreferencedCode(ReflectionWarning), RequiresDynamicCode(ReflectionWarning)]
+    public static T? DeserializeFirstDocument<T>(Stream stream, JsonSerializerOptions? jsonOptions) => DeserializeFirstDocument<T>(stream, jsonOptions, null);
+
+    /// <summary>Deserializes the first YAML document from a stream using a JSON contract.</summary>
+    public static T? DeserializeFirstDocument<T>(Stream stream, JsonTypeInfo<T> jsonTypeInfo) => DeserializeFirstDocument(stream, jsonTypeInfo, null);
 
     /// <summary>Deserializes all YAML documents from a string using default options.</summary>
     [RequiresUnreferencedCode(ReflectionWarning), RequiresDynamicCode(ReflectionWarning)]

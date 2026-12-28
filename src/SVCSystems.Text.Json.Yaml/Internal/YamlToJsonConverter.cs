@@ -33,19 +33,12 @@ internal static class YamlToJsonConverter
     private sealed class Context(YamlSerializerOptions? options, CancellationToken cancellationToken)
     {
         public CancellationToken CancellationToken { get; } = cancellationToken;
+        public bool CanBeCanceled { get; } = cancellationToken.CanBeCanceled;
         public YamlScalarSchema ScalarSchema { get; } = options?.ScalarSchema ?? YamlScalarSchema.Core;
         public YamlCompatibility Compatibility { get; } = options?.Compatibility ?? YamlCompatibility.Yaml12;
         public YamlDuplicateKeyHandling DuplicateKeyHandling { get; } = options?.DuplicateKeyHandling ?? YamlDuplicateKeyHandling.Reject;
         public bool ResolveMergeKeys => Compatibility == YamlCompatibility.Kubernetes;
-        public List<MappingKeys> KeyStack { get; } = [];
-        public MappingKeys PushMapping() => AddMapping();
-        private MappingKeys AddMapping()
-        {
-            var keys = new MappingKeys();
-            KeyStack.Add(keys);
-            return keys;
-        }
-        public void PopMapping() => KeyStack.RemoveAt(KeyStack.Count - 1);
+        public MappingKeys PushMapping() => new();
     }
 
     private abstract class EventSource
@@ -80,7 +73,13 @@ internal static class YamlToJsonConverter
         public override ParsingEvent? Read() => _index < events.Count ? events[_index++] : null;
     }
 
-    private sealed record MappingEntry(Scalar Key, List<ParsingEvent> ValueEvents, int Order);
+    private sealed record MappingEntry(
+        Scalar Key,
+        List<ParsingEvent> ValueEvents,
+        int Order,
+        KeyIdentity? Identity,
+        string? PropertyName,
+        bool IsMergeKey);
 
     public static void Convert(IParser parser, Utf8JsonWriter writer, YamlSerializerOptions? options = null, CancellationToken cancellationToken = default)
     {
@@ -164,7 +163,7 @@ internal static class YamlToJsonConverter
 
     private static void ConvertEvent(ParsingEvent evt, EventSource source, Utf8JsonWriter writer, Context context)
     {
-        context.CancellationToken.ThrowIfCancellationRequested();
+        if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
         switch (evt)
         {
             case Scalar scalar:
@@ -176,7 +175,7 @@ internal static class YamlToJsonConverter
                 writer.WriteStartArray();
                 while (true)
                 {
-                    context.CancellationToken.ThrowIfCancellationRequested();
+                    if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
                     var next = source.Read() ?? throw UnexpectedEnd();
                     if (next is SequenceEnd) break;
                     ConvertEvent(next, source, writer, context);
@@ -205,7 +204,6 @@ internal static class YamlToJsonConverter
         if (!context.ResolveMergeKeys && context.DuplicateKeyHandling == YamlDuplicateKeyHandling.Reject)
         {
             ConvertMappingStreaming(source, writer, context, keys);
-            context.PopMapping();
             writer.WriteEndObject();
             return;
         }
@@ -214,7 +212,7 @@ internal static class YamlToJsonConverter
 
         while (true)
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
             var keyEvt = source.Read() ?? throw UnexpectedEnd();
             if (keyEvt is MappingEnd) break;
 
@@ -231,14 +229,15 @@ internal static class YamlToJsonConverter
                 };
             }
 
-            entries.Add(new MappingEntry(key, ReadNodeEvents(source, context.CancellationToken), entries.Count));
+            entries.Add(CreateMappingEntry(key, ReadNodeEvents(source, context.CancellationToken), entries.Count, context));
         }
 
         foreach (var entry in ExpandMergeEntries(entries, context))
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
             var key = entry.Key;
-            var (identity, propertyName) = ResolveMappingKey(key, context);
+            var identity = entry.Identity!.Value;
+            var propertyName = entry.PropertyName!;
             if (!keys.Values.Add(identity))
             {
                 throw new YamlException(key.Start, key.End,
@@ -255,7 +254,6 @@ internal static class YamlToJsonConverter
             ConvertNode(new BufferedEventSource(entry.ValueEvents), writer, context);
         }
 
-        context.PopMapping();
         writer.WriteEndObject();
     }
 
@@ -263,7 +261,7 @@ internal static class YamlToJsonConverter
     {
         while (true)
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
             var keyEvt = source.Read() ?? throw UnexpectedEnd();
             if (keyEvt is MappingEnd)
             {
@@ -301,10 +299,24 @@ internal static class YamlToJsonConverter
         }
     }
 
+    private static MappingEntry CreateMappingEntry(
+        Scalar key,
+        List<ParsingEvent> valueEvents,
+        int order,
+        Context context)
+    {
+        var isMergeKey = IsMergeKey(key);
+        if (isMergeKey && context.ResolveMergeKeys)
+        {
+            return new MappingEntry(key, valueEvents, order, null, null, true);
+        }
+
+        var (identity, propertyName) = ResolveMappingKey(key, context);
+        return new MappingEntry(key, valueEvents, order, identity, propertyName, false);
+    }
+
     private static List<MappingEntry> ExpandMergeEntries(List<MappingEntry> entries, Context context)
     {
-        ValidateEntryKeys(entries, context);
-
         if (!context.ResolveMergeKeys)
         {
             if (context.DuplicateKeyHandling == YamlDuplicateKeyHandling.LastWins)
@@ -320,11 +332,11 @@ internal static class YamlToJsonConverter
         HashSet<KeyIdentity> explicitIdentities = [];
         for (var index = 0; index < entries.Count; index++)
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
             var entry = entries[index];
-            if (!IsMergeKey(entry.Key))
+            if (!entry.IsMergeKey)
             {
-                explicitIdentities.Add(ResolveMappingKey(entry.Key, context).Identity);
+                explicitIdentities.Add(entry.Identity!.Value);
             }
         }
 
@@ -334,9 +346,9 @@ internal static class YamlToJsonConverter
             for (var index = 0; index < entries.Count; index++)
             {
                 var entry = entries[index];
-                if (!IsMergeKey(entry.Key))
+                if (!entry.IsMergeKey)
                 {
-                    lastExplicitEntryByName[ResolveMappingKey(entry.Key, context).PropertyName] = index;
+                    lastExplicitEntryByName[entry.PropertyName!] = index;
                 }
             }
         }
@@ -348,16 +360,16 @@ internal static class YamlToJsonConverter
         {
             for (var index = 0; index < entries.Count; index++)
             {
-                if (IsMergeKey(entries[index].Key)) lastMergeDirective = index;
+                if (entries[index].IsMergeKey) lastMergeDirective = index;
             }
         }
 
         foreach (var entry in entries)
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
-            if (!IsMergeKey(entry.Key))
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
+            if (!entry.IsMergeKey)
             {
-                var name = ResolveMappingKey(entry.Key, context).PropertyName;
+                var name = entry.PropertyName!;
                 if (context.DuplicateKeyHandling != YamlDuplicateKeyHandling.LastWins
                     || lastExplicitEntryByName[name] == entry.Order)
                 {
@@ -379,8 +391,8 @@ internal static class YamlToJsonConverter
 
             foreach (var mergedEntry in ReadMergeEntries(entry, context))
             {
-                context.CancellationToken.ThrowIfCancellationRequested();
-                var identity = ResolveMappingKey(mergedEntry.Key, context).Identity;
+                if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
+                var identity = mergedEntry.Identity!.Value;
                 if (explicitIdentities.Contains(identity) || !mergedIdentities.Add(identity))
                 {
                     ValidateDiscardedValue(mergedEntry, context);
@@ -407,16 +419,16 @@ internal static class YamlToJsonConverter
         Dictionary<string, int> lastIndexByName = new(StringComparer.Ordinal);
         for (var index = 0; index < entries.Count; index++)
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
-            lastIndexByName[ResolveMappingKey(entries[index].Key, context).PropertyName] = index;
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
+            lastIndexByName[entries[index].PropertyName!] = index;
         }
 
         List<MappingEntry> result = [];
         for (var index = 0; index < entries.Count; index++)
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
             var entry = entries[index];
-            if (lastIndexByName[ResolveMappingKey(entry.Key, context).PropertyName] == index)
+            if (lastIndexByName[entry.PropertyName!] == index)
             {
                 result.Add(entry);
             }
@@ -474,17 +486,8 @@ internal static class YamlToJsonConverter
     {
         var mapping = (MappingStart)mappingEvents[0];
         ValidateCollectionTag(mapping.Tag, MapTag, mapping, "mapping");
-        var sourceEntries = ReadMappingEntries(mappingEvents, context.CancellationToken);
+        var sourceEntries = ReadMappingEntries(mappingEvents, context);
         return ExpandMergeEntries(sourceEntries, context);
-    }
-
-    private static void ValidateEntryKeys(List<MappingEntry> entries, Context context)
-    {
-        foreach (var entry in entries)
-        {
-            context.CancellationToken.ThrowIfCancellationRequested();
-            if (!IsMergeKey(entry.Key)) _ = ResolveMappingKey(entry.Key, context);
-        }
     }
 
     private static void ValidateDiscardedValue(MappingEntry entry, Context context)
@@ -506,8 +509,8 @@ internal static class YamlToJsonConverter
         var sawMergeKey = false;
         foreach (var entry in entries)
         {
-            context.CancellationToken.ThrowIfCancellationRequested();
-            if (IsMergeKey(entry.Key))
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
+            if (entry.IsMergeKey)
             {
                 if (sawMergeKey)
                 {
@@ -519,7 +522,8 @@ internal static class YamlToJsonConverter
                 continue;
             }
 
-            var (identity, name) = ResolveMappingKey(entry.Key, context);
+            var identity = entry.Identity!.Value;
+            var name = entry.PropertyName!;
             if (!identities.Add(identity))
             {
                 throw new YamlException(entry.Key.Start, entry.Key.End,
@@ -534,20 +538,20 @@ internal static class YamlToJsonConverter
         }
     }
 
-    private static List<MappingEntry> ReadMappingEntries(IReadOnlyList<ParsingEvent> events, CancellationToken cancellationToken)
+    private static List<MappingEntry> ReadMappingEntries(IReadOnlyList<ParsingEvent> events, Context context)
     {
         List<MappingEntry> entries = [];
         var index = 1;
         while (index < events.Count && events[index] is not MappingEnd)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
             if (events[index++] is not Scalar key)
             {
                 throw new YamlException("Complex mapping keys (sequences or mappings used as keys) are not supported because JSON requires string keys.");
             }
 
-            var valueEvents = ReadNodeEvents(events, ref index, cancellationToken);
-            entries.Add(new MappingEntry(key, valueEvents, entries.Count));
+            var valueEvents = ReadNodeEvents(events, ref index, context.CancellationToken);
+            entries.Add(CreateMappingEntry(key, valueEvents, entries.Count, context));
         }
 
         if (index >= events.Count || events[index] is not MappingEnd)

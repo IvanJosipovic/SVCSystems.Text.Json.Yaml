@@ -386,6 +386,21 @@ public partial class YamlToJsonConverterTests
     }
 
     [Fact]
+    public void BoundsNestedAnchorBufferingInternally()
+    {
+        const int anchors = 10;
+        var yaml = string.Join("\n", Enumerable.Range(0, anchors).Select(i =>
+            new string(' ', i * 2) + $"a{i}: &a{i}"));
+
+        var parser = new AliasExpandingParser(new Parser(new StringReader(yaml)), maxExpansionEvents: 20);
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using var writer = new Utf8JsonWriter(buffer);
+
+        Should.Throw<YamlException>(() => YamlToJsonConverter.Convert(parser, writer))
+            .Message.ShouldContain("alias buffer limit");
+    }
+
+    [Fact]
     public void BoundsAliasExpansionInternally()
     {
         var lines = new List<string> { "a: &a [0, 1]" };

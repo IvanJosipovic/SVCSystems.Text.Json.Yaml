@@ -19,6 +19,8 @@ public class BufferSinkBenchmarks
     private byte[] _largeYaml = [];
     private string _smallYamlText = "";
     private string _largeYamlText = "";
+    private readonly ArrayBufferWriter<byte> _smallWarmedWriter = new(512);
+    private readonly ArrayBufferWriter<byte> _largeWarmedWriter = new(128 * 1024);
 
     [GlobalSetup]
     public void Setup()
@@ -43,6 +45,20 @@ public class BufferSinkBenchmarks
     {
         var buffer = new ArrayBufferWriter<byte>();
         YamlSerializer.Serialize(buffer, _largeModel, BenchmarkJsonContext.Default.LargeScalarDocument);
+    }
+
+    [Benchmark]
+    public void Serialize_Small_Sink_Prewarmed()
+    {
+        _smallWarmedWriter.Clear();
+        YamlSerializer.Serialize(_smallWarmedWriter, _smallModel, BenchmarkJsonContext.Default.SmallConfig);
+    }
+
+    [Benchmark]
+    public void Serialize_Large_Sink_Prewarmed()
+    {
+        _largeWarmedWriter.Clear();
+        YamlSerializer.Serialize(_largeWarmedWriter, _largeModel, BenchmarkJsonContext.Default.LargeScalarDocument);
     }
 
     // --- Serialize to string (baseline) ---
