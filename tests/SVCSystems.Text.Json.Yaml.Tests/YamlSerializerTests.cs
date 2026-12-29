@@ -238,7 +238,7 @@ public partial class YamlSerializerTests
         var options = new YamlSerializerOptions { ScalarSchema = YamlScalarSchema.Json };
         foreach (var value in new[] { "text", "True", "~", "+42", "007", "0x1A", ".5" })
         {
-            Should.Throw<YamlException>(() => YamlSerializer.Deserialize($"'value': {value}", AppJsonContext.Default.JsonElement, options));
+            Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize($"'value': {value}", AppJsonContext.Default.JsonElement, options));
         }
 
         var quoted = YamlSerializer.Deserialize("'value': 'text'", AppJsonContext.Default.JsonElement, options).GetProperty("value");
@@ -278,11 +278,36 @@ public partial class YamlSerializerTests
     }
 
     [Fact]
+    public void TranslatesYamlParserExceptionsAtPublicBoundary()
+    {
+        var exception = Should.Throw<YamlSerializationException>(() =>
+            YamlSerializer.Deserialize("value: [1, 2", AppJsonContext.Default.JsonElement));
+
+        exception.InnerException.ShouldNotBeNull();
+        exception.InnerException.ShouldBeAssignableTo<YamlException>();
+        exception.Line.ShouldBe(1);
+        exception.Column.ShouldBe(0);
+        exception.EndLine.ShouldBe(1);
+        exception.EndColumn.ShouldBe(0);
+    }
+
+    [Fact]
+    public void DoesNotTranslateJsonOrUtf8Exceptions()
+    {
+        Should.Throw<JsonException>(() =>
+            YamlSerializer.Deserialize("42", AppJsonContext.Default.Person));
+
+        byte[] malformedUtf8 = [0xE2, 0x82];
+        Should.Throw<System.Text.DecoderFallbackException>(() =>
+            YamlSerializer.Deserialize(malformedUtf8, AppJsonContext.Default.Person));
+    }
+
+    [Fact]
     public void RejectsSpecialFloatScalars()
     {
         foreach (var value in new[] { ".nan", ".inf", "-.inf" })
         {
-            Should.Throw<YamlException>(() => YamlSerializer.Deserialize($"value: {value}", AppJsonContext.Default.JsonElement))
+            Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize($"value: {value}", AppJsonContext.Default.JsonElement))
                 .Message.ShouldContain("not supported");
         }
     }
@@ -290,9 +315,9 @@ public partial class YamlSerializerTests
     [Fact]
     public void SupportsBlockScalarsAndMultilineStrings()
     {
-        var literal = YamlSerializer.Deserialize("value: |" + Environment.NewLine + "  line one" + Environment.NewLine + "  line two" + Environment.NewLine, AppJsonContext.Default.JsonElement);
+        var literal = YamlSerializer.Deserialize("value: |\n  line one\n  line two\n", AppJsonContext.Default.JsonElement);
         literal.GetProperty("value").ValueKind.ShouldBe(JsonValueKind.String);
-        literal.GetProperty("value").GetString().ShouldBe("line one" + Environment.NewLine + "line two" + Environment.NewLine);
+        literal.GetProperty("value").GetString().ShouldBe("line one\nline two\n");
 
         var model = new Dictionary<string, string> { ["text"] = "alpha" + Environment.NewLine + "beta" };
         var yaml = YamlSerializer.Serialize(model, AppJsonContext.Default.DictionaryStringString);
@@ -370,7 +395,7 @@ public partial class YamlSerializerTests
     [Fact]
     public void RejectsUndefinedAliases()
     {
-        var exception = Should.Throw<YamlException>(() => YamlSerializer.Deserialize("""
+        var exception = Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("""
             copy: *missing
             """, AppJsonContext.Default.Person));
 
@@ -397,14 +422,14 @@ public partial class YamlSerializerTests
     [Fact]
     public void ExplicitMergeTagIsRejected()
     {
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize("value: !!merge <<", AppJsonContext.Default.JsonElement))
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("value: !!merge <<", AppJsonContext.Default.JsonElement))
             .Message.ShouldContain("not supported");
     }
 
     [Fact]
     public void RejectsMultipleDocuments()
     {
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize("""
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("""
             Name: John
             ---
             Name: Jane
@@ -447,7 +472,7 @@ public partial class YamlSerializerTests
     [Fact]
     public void ReusedAnchorNamesAreScopedToTheirDocumentsWhenResolvingMerges()
     {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true };
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
         var results = YamlSerializer.DeserializeDocuments("""
             name: first
             defaults: &defaults {source: first}
@@ -461,7 +486,7 @@ public partial class YamlSerializerTests
         results[0]!.GetProperty("labels").GetProperty("source").GetString().ShouldBe("first");
         results[1]!.GetProperty("labels").GetProperty("source").GetString().ShouldBe("second");
 
-        Should.Throw<YamlException>(() => YamlSerializer.DeserializeDocuments("""
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.DeserializeDocuments("""
             defaults: &defaults {source: first}
             ---
             labels: {<<: *defaults}
@@ -500,6 +525,161 @@ public partial class YamlSerializerTests
     }
 
     [Fact]
+    public async Task SerializesDocumentsToStreamsAndBuffers()
+    {
+        var values = new[]
+        {
+            new Person { Name = "John", Age = 30 },
+            new Person { Name = "Jane", Age = 42 },
+        };
+        var expected = YamlSerializer.SerializeDocuments(values, AppJsonContext.Default.Person);
+
+        using var stream = new MemoryStream();
+        YamlSerializer.SerializeDocuments(stream, values, AppJsonContext.Default.Person);
+        System.Text.Encoding.UTF8.GetString(stream.ToArray()).ShouldBe(expected);
+
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        YamlSerializer.SerializeDocuments(buffer, values, AppJsonContext.Default.Person);
+        System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan).ShouldBe(expected);
+
+        using var asyncStream = new MemoryStream();
+        await YamlSerializer.SerializeDocumentsAsync(asyncStream, values, AppJsonContext.Default.Person);
+        System.Text.Encoding.UTF8.GetString(asyncStream.ToArray()).ShouldBe(expected);
+
+        using var canceledStream = new MemoryStream();
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            YamlSerializer.SerializeDocumentsAsync(canceledStream, values, AppJsonContext.Default.Person, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task SerializesDocumentsToStreamsInReflectionMode()
+    {
+        ReflectionOnlyTests.SkipWhenReflectionUnavailable();
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        var values = new[] { new Person { Name = "John", Age = 30 } };
+
+        using var stream = new MemoryStream();
+        await YamlSerializer.SerializeDocumentsAsync(stream, values, options);
+        System.Text.Encoding.UTF8.GetString(stream.ToArray()).ShouldContain("name: John");
+    }
+
+    [Fact]
+    public void MultiDocumentApisSupportReflectionMode()
+    {
+        ReflectionOnlyTests.SkipWhenReflectionUnavailable();
+
+        var jsonOptions = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        };
+
+        var values = new[]
+        {
+            new Person { Name = "John", Age = 30 },
+            new Person { Name = "Jane", Age = 42 },
+        };
+
+        var yaml = YamlSerializer.SerializeDocuments(values, jsonOptions);
+        yaml.ShouldContain("name: John");
+        yaml.Split("---", StringSplitOptions.RemoveEmptyEntries).Length.ShouldBe(2);
+
+        var documents = YamlSerializer.DeserializeDocuments<Person>(yaml, jsonOptions);
+        documents.Count.ShouldBe(2);
+        documents[0]!.Name.ShouldBe("John");
+        documents[1]!.Age.ShouldBe(42);
+
+        YamlSerializer.DeserializeFirstDocument<Person>(yaml, jsonOptions)!.Name.ShouldBe("John");
+    }
+
+    [Fact]
+    public async Task MultiDocumentStreamAndByteApisSupportGeneratedContracts()
+    {
+        var yaml = "---\nName: John\nAge: 30\n---\nName: Jane\nAge: 42\n";
+        var bytes = System.Text.Encoding.UTF8.GetBytes(yaml);
+        var sequence = new System.Buffers.ReadOnlySequence<byte>(bytes);
+
+        YamlSerializer.DeserializeDocuments(bytes, AppJsonContext.Default.Person).Count.ShouldBe(2);
+        YamlSerializer.DeserializeDocuments(sequence, AppJsonContext.Default.Person).Count.ShouldBe(2);
+
+        using var stream = new MemoryStream(bytes);
+        YamlSerializer.DeserializeDocuments(stream, AppJsonContext.Default.Person).Count.ShouldBe(2);
+        stream.Position = 0;
+        var asyncResult = await YamlSerializer.DeserializeDocumentsAsync(stream, AppJsonContext.Default.Person);
+        asyncResult[1]!.Name.ShouldBe("Jane");
+
+        using var canceled = new MemoryStream(bytes);
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            YamlSerializer.DeserializeDocumentsAsync(canceled, AppJsonContext.Default.Person, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task MultiDocumentStreamAndByteApisSupportReflectionMode()
+    {
+        ReflectionOnlyTests.SkipWhenReflectionUnavailable();
+
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var yaml = "---\nname: John\nage: 30\n---\nname: Jane\nage: 42\n";
+        var bytes = System.Text.Encoding.UTF8.GetBytes(yaml);
+
+        YamlSerializer.DeserializeDocuments<Person>(bytes, options).Count.ShouldBe(2);
+        using var stream = new MemoryStream(bytes);
+        YamlSerializer.DeserializeDocuments<Person>(stream, options).Count.ShouldBe(2);
+        stream.Position = 0;
+        (await YamlSerializer.DeserializeDocumentsAsync<Person>(stream, options)).Last()!.Age.ShouldBe(42);
+    }
+
+    [Fact]
+    public void MultiDocumentReflectionApisHonorYamlErrorsAndDefaultOptions()
+    {
+        ReflectionOnlyTests.SkipWhenReflectionUnavailable();
+
+        var yaml = YamlSerializer.SerializeDocuments([new Person { Name = "John", Age = 30 }]);
+        YamlSerializer.DeserializeDocuments<Person>(yaml).Count.ShouldBe(1);
+
+        Should.Throw<YamlSerializationException>(() =>
+            YamlSerializer.DeserializeDocuments<Person>("value: [1, 2"));
+    }
+
+    [Fact]
+    public void RandomizedRoundTripsAreStable()
+    {
+        var random = new Random(0x5EED);
+        for (var index = 0; index < 200; index++)
+        {
+            var source = new Dictionary<string, string>
+            {
+                ["text"] = new string(Enumerable.Range(0, random.Next(0, 80)).Select(_ => (char)random.Next(32, 127)).ToArray()),
+                ["plain"] = index % 3 == 0 ? "null" : "value",
+                ["typed"] = random.Next(0, 2) == 0 ? "true" : "1.20",
+            };
+
+            var yaml = YamlSerializer.Serialize(source, AppJsonContext.Default.DictionaryStringString);
+            var result = YamlSerializer.Deserialize(yaml, AppJsonContext.Default.DictionaryStringString);
+            result.ShouldBe(source);
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentOperationsDoNotShareState()
+    {
+        var operations = Enumerable.Range(0, 128).Select(async index =>
+        {
+            var person = new Person { Name = $"Person-{index}", Age = index };
+            var yaml = YamlSerializer.Serialize(person, AppJsonContext.Default.Person);
+            var result = YamlSerializer.Deserialize(yaml, AppJsonContext.Default.Person);
+            result!.Name.ShouldBe(person.Name);
+
+            using var stream = new MemoryStream();
+            await YamlSerializer.SerializeDocumentsAsync(stream, [person, person], AppJsonContext.Default.Person);
+            stream.Position = 0;
+            var documents = await YamlSerializer.DeserializeDocumentsAsync(stream, AppJsonContext.Default.Person);
+            documents.Count.ShouldBe(2);
+        });
+
+        await Task.WhenAll(operations);
+    }
+
+    [Fact]
     public void SerializesMultipleDocuments()
     {
         var yaml = YamlSerializer.SerializeDocuments(
@@ -520,7 +700,7 @@ public partial class YamlSerializerTests
     [Fact]
     public void RejectsComplexMappingKeys()
     {
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize("""
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("""
             ? [1, 2]
             : value
             """, AppJsonContext.Default.JsonElement))
@@ -530,14 +710,14 @@ public partial class YamlSerializerTests
     [Fact]
     public void RejectsCustomTags()
     {
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize("value: !Custom 123", AppJsonContext.Default.JsonElement))
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("value: !Custom 123", AppJsonContext.Default.JsonElement))
             .Message.ShouldContain("not supported");
     }
 
     [Fact]
     public void RejectsInvalidYaml()
     {
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize("""
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("""
             Name: John
              Broken: [unclosed
             """, AppJsonContext.Default.Person));
@@ -546,8 +726,8 @@ public partial class YamlSerializerTests
     [Fact]
     public void RejectsEmptyInput()
     {
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize("", AppJsonContext.Default.Person));
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize("   ", AppJsonContext.Default.Person));
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("", AppJsonContext.Default.Person));
+        Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("   ", AppJsonContext.Default.Person));
     }
 
     [Fact]
@@ -701,7 +881,7 @@ public partial class YamlSerializerTests
     [Fact]
     public void RejectsDuplicateKeysByDefault()
     {
-        var exception = Should.Throw<YamlException>(() => YamlSerializer.Deserialize("""
+        var exception = Should.Throw<YamlSerializationException>(() => YamlSerializer.Deserialize("""
             Name: John
             Name: Jane
             """, AppJsonContext.Default.Person));

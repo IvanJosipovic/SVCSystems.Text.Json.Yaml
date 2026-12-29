@@ -154,9 +154,48 @@ public partial class YamlToJsonConverterTests
     }
 
     [Fact]
-    public void ResolvesMergeKeysWithYamlPrecedenceWhenEnabled()
+    public void KubernetesCompatibilityResolvesLegacyScalars()
     {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true };
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
+        var json = ConvertToJson("""
+            yesValue: yes
+            offValue: off
+            octal: 0777
+            ordinary: 08
+            """, options);
+
+        using var document = JsonDocument.Parse(json);
+        document.RootElement.GetProperty("yesValue").GetBoolean().ShouldBeTrue();
+        document.RootElement.GetProperty("offValue").GetBoolean().ShouldBeFalse();
+        document.RootElement.GetProperty("octal").GetInt32().ShouldBe(511);
+        document.RootElement.GetProperty("ordinary").GetInt32().ShouldBe(8);
+
+        using var yaml12 = JsonDocument.Parse(ConvertToJson("""
+            yesValue: yes
+            octal: 0777
+            """));
+        yaml12.RootElement.GetProperty("yesValue").GetString().ShouldBe("yes");
+        yaml12.RootElement.GetProperty("octal").GetInt32().ShouldBe(777);
+    }
+
+    [Fact]
+    public void KubernetesCompatibilityDoesNotOverrideJsonScalarSchema()
+    {
+        var options = new YamlSerializerOptions
+        {
+            Compatibility = YamlCompatibility.Kubernetes,
+            ScalarSchema = YamlScalarSchema.Json,
+        };
+
+        ConvertToJson("'yesValue': 'yes'\n'octal': '0777'", options)
+            .ShouldBe("{\"yesValue\":\"yes\",\"octal\":\"0777\"}");
+        Should.Throw<YamlException>(() => ConvertToJson("'yesValue': yes", options));
+    }
+
+    [Fact]
+    public void ResolvesMergeKeysWithYamlPrecedenceInKubernetesMode()
+    {
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
         var json = ConvertToJson("""
             first: &first
               winner: first
@@ -187,7 +226,7 @@ public partial class YamlToJsonConverterTests
     [Fact]
     public void RejectsDuplicateKeysInsideMergedMappings()
     {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true };
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
         var exception = Should.Throw<YamlException>(() => ConvertToJson("""
             target:
               value: explicit
@@ -202,7 +241,7 @@ public partial class YamlToJsonConverterTests
     {
         var options = new YamlSerializerOptions
         {
-            ResolveMergeKeys = true,
+            Compatibility = YamlCompatibility.Kubernetes,
             DuplicateKeyHandling = YamlDuplicateKeyHandling.LastWins,
         };
         var json = ConvertToJson("""
@@ -214,13 +253,13 @@ public partial class YamlToJsonConverterTests
         using var document = JsonDocument.Parse(json);
         var target = document.RootElement.GetProperty("target");
         target.TryGetProperty("fromFirst", out _).ShouldBeFalse();
-        target.GetProperty("fromLast").GetString().ShouldBe("yes");
+        target.GetProperty("fromLast").GetBoolean().ShouldBeTrue();
     }
 
     [Fact]
     public void MergePrecedenceUsesYamlKeyIdentityBeforeJsonNameCollisionChecks()
     {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true };
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
         Should.Throw<YamlException>(() => ConvertToJson("target: {<<: {true: bool, \"true\": string}}", options))
             .Message.ShouldContain("collides with another key");
     }
@@ -228,20 +267,20 @@ public partial class YamlToJsonConverterTests
     [Fact]
     public void ValidatesValuesAndKeysDiscardedByMergePrecedence()
     {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true };
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
         Should.Throw<YamlException>(() => ConvertToJson("target: {value: explicit, <<: {value: !!binary bad}}", options))
-            .Message.ShouldContain("not supported");
+            .Message.ShouldContain("invalid base64");
         Should.Throw<YamlException>(() => ConvertToJson("target: {value: first, !!binary bad: second}", new YamlSerializerOptions
         {
-            ResolveMergeKeys = true,
+            Compatibility = YamlCompatibility.Kubernetes,
             DuplicateKeyHandling = YamlDuplicateKeyHandling.LastWins,
-        })).Message.ShouldContain("not supported");
+        })).Message.ShouldContain("invalid base64");
     }
 
     [Fact]
     public void RejectsIncompatibleTagsOnMergeCollections()
     {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true };
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
         Should.Throw<YamlException>(() => ConvertToJson("target: {<<: !!set {value: yes}}", options))
             .Message.ShouldContain("not supported on a mapping");
         Should.Throw<YamlException>(() => ConvertToJson("target: {<<: !!set [{value: yes}]}", options))
@@ -249,17 +288,9 @@ public partial class YamlToJsonConverterTests
     }
 
     [Fact]
-    public void MergeSourceNestingHonorsMaxDepth()
-    {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true, MaxDepth = 2 };
-        Should.Throw<YamlException>(() => ConvertToJson("target: {<<: [{value: {nested: tooDeep}}]}", options))
-            .Message.ShouldContain("maximum nesting depth of 2");
-    }
-
-    [Fact]
     public void ExplicitNonSpecificTagPreventsMergeKeyRecognition()
     {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true };
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
         using var document = JsonDocument.Parse(ConvertToJson("target: {! <<: literal}", options));
         document.RootElement.GetProperty("target").GetProperty("<<").GetString().ShouldBe("literal");
     }
@@ -267,7 +298,7 @@ public partial class YamlToJsonConverterTests
     [Fact]
     public void QuotedAndExplicitStringMergeLookingKeysStayOrdinaryWhenMergeResolutionIsEnabled()
     {
-        var options = new YamlSerializerOptions { ResolveMergeKeys = true };
+        var options = new YamlSerializerOptions { Compatibility = YamlCompatibility.Kubernetes };
         var quotedJson = ConvertToJson("\"<<\": quoted", options);
         var taggedJson = ConvertToJson("!!str <<: tagged", options);
 
@@ -355,51 +386,31 @@ public partial class YamlToJsonConverterTests
     }
 
     [Fact]
-    public void BoundsAliasExpansion()
+    public void BoundsNestedAnchorBufferingInternally()
     {
-        var yaml = """
-            a: &a [0, 1]
-            b: &b [*a, *a]
-            c: &c [*b, *b]
-            d: &d [*c, *c]
-            e: &e [*d, *d]
-            f: &f [*e, *e]
-            g: &g [*f, *f]
-            h: &h [*g, *g]
-            i: &i [*h, *h]
-            j: &j [*i, *i]
-            k: &k [*j, *j]
-            l: &l [*k, *k]
-            m: &m [*l, *l]
-            n: &n [*m, *m]
-            o: &o [*n, *n]
-            p: &p [*o, *o]
-            q: &q [*p, *p]
-            r: &r [*q, *q]
-            s: &s [*r, *r]
-            t: &t [*s, *s]
-            u: &u [*t, *t]
-            v: &v [*u, *u]
-            w: &w [*v, *v]
-            x: &x [*w, *w]
-            y: &y [*x, *x]
-            z: [*y, *y]
-            """;
+        const int anchors = 10;
+        var yaml = string.Join("\n", Enumerable.Range(0, anchors).Select(i =>
+            new string(' ', i * 2) + $"a{i}: &a{i}"));
 
-        var yamlOptions = new YamlSerializerOptions { MaxAliasExpansionEvents = 1000 };
+        var parser = new AliasExpandingParser(new Parser(new StringReader(yaml)), maxExpansionEvents: 20);
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using var writer = new Utf8JsonWriter(buffer);
 
-        Should.Throw<YamlException>(() => ConvertToJson(yaml, yamlOptions))
+        Should.Throw<YamlException>(() => YamlToJsonConverter.Convert(parser, writer))
+            .Message.ShouldContain("alias buffer limit");
+    }
+
+    [Fact]
+    public void BoundsAliasExpansionInternally()
+    {
+        var lines = new List<string> { "a: &a [0, 1]" };
+        lines.AddRange(Enumerable.Range('b', 20).Select(i =>
+            $"{(char)i}: &{(char)i} [*{(char)(i - 1)}, *{(char)(i - 1)}]"));
+        lines.Add("result: [*u, *u]");
+        var yaml = string.Join(Environment.NewLine, lines);
+
+        Should.Throw<YamlException>(() => ConvertToJson(yaml))
             .Message.ShouldContain("alias expansion limit");
-
-        // A small chained document succeeds with the default budget.
-        var small = """
-            a: &a [0, 1]
-            b: &b [*a, *a]
-            c: &c [*b, *b]
-            d: [*c, *c]
-            """;
-        var json = ConvertToJson(small, new YamlSerializerOptions());
-        json.ShouldStartWith("{\"a\":[0,1]");
     }
 
     [Fact]
@@ -408,14 +419,9 @@ public partial class YamlToJsonConverterTests
         const int depth = 65;
         var yaml = string.Concat(Enumerable.Repeat("- ", depth)) + "1";
 
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize(yaml, TestJsonContext.Default.JsonElement))
-            .Message.ShouldContain("maximum nesting depth");
+        Should.Throw<JsonException>(() => YamlSerializer.Deserialize(yaml, TestJsonContext.Default.JsonElement))
+            .Message.ShouldContain("maximum configured depth");
 
-        // A custom depth below the failing level produces the error at the YAML layer.
-        var yamlOptions = new YamlSerializerOptions { MaxDepth = 2 };
-
-        Should.Throw<YamlException>(() => YamlSerializer.Deserialize("- - - 1", TestJsonContext.Default.JsonElement, yamlOptions))
-            .Message.ShouldContain("maximum nesting depth of 2");
     }
 
     [Fact]
@@ -609,18 +615,17 @@ public partial class YamlToJsonConverterTests
 
         ConvertToJson("%TAG !e! tag:yaml.org,2002:\n---\nvalue: !e!int 42").ShouldBe("{\"value\":42}");
         ConvertToJson("%YAML 1.2\n---\nvalue: true").ShouldBe("{\"value\":true}");
-        Should.Throw<YamlException>(() => ConvertToJson("%YAML 1.1\n---\nvalue: true"))
-            .Message.ShouldContain("YAML version 1.1 is not supported");
+        ConvertToJson("%YAML 1.1\n---\nvalue: yes", new YamlSerializerOptions
+        {
+            Compatibility = YamlCompatibility.Kubernetes,
+        }).ShouldBe("{\"value\":true}");
     }
 
     [Fact]
-    public void BoundsScalarLength()
+    public void DoesNotApplyLocalScalarLengthLimits()
     {
-        var yamlOptions = new YamlSerializerOptions { MaxScalarLength = 4 };
-
-        ConvertToJson("k: ab", yamlOptions).ShouldBe("{\"k\":\"ab\"}");
-        Should.Throw<YamlException>(() => ConvertToJson("key: longer-value", yamlOptions))
-            .Message.ShouldContain("maximum scalar length");
+        var value = new string('x', 10_000);
+        ConvertToJson($"value: {value}").ShouldBe($"{{\"value\":\"{value}\"}}");
     }
 
     [Fact]
@@ -643,7 +648,7 @@ public partial class YamlToJsonConverterTests
     {
         var parser = new SVCSystems.Text.Json.Yaml.Internal.AliasExpandingParser(
             new Parser(new StringReader(yaml)),
-            options?.MaxAliasExpansionEvents ?? YamlSerializerOptions.DefaultMaxAliasExpansionEvents);
+            1_000_000);
         var buffer = new System.Buffers.ArrayBufferWriter<byte>();
 
         using (var writer = new Utf8JsonWriter(buffer))
