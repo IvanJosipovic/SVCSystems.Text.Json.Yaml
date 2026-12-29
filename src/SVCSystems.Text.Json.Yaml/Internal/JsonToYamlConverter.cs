@@ -25,17 +25,22 @@ internal static class JsonToYamlConverter
     /// <summary>Emitter configuration captured once per conversion.</summary>
     private sealed class EmitterContext
     {
-        public EmitterContext(YamlSerializerOptions? options)
+        public EmitterContext(YamlSerializerOptions? options, CancellationToken cancellationToken)
         {
+            CancellationToken = cancellationToken;
             MappingStyle = (options?.UseFlowStyle ?? false) ? MappingStyle.Flow : MappingStyle.Block;
             SequenceStyle = (options?.UseFlowStyle ?? false) ? SequenceStyle.Flow : SequenceStyle.Block;
             Schema = options?.ScalarSchema ?? YamlScalarSchema.Core;
+            Compatibility = options?.Compatibility ?? YamlCompatibility.Yaml12;
             StringStyle = options?.StringStyle ?? YamlStringStyle.Auto;
         }
 
+        public CancellationToken CancellationToken { get; }
+        public bool CanBeCanceled => CancellationToken.CanBeCanceled;
         public MappingStyle MappingStyle { get; }
         public SequenceStyle SequenceStyle { get; }
         public YamlScalarSchema Schema { get; }
+        public YamlCompatibility Compatibility { get; }
         public YamlStringStyle StringStyle { get; }
     }
 
@@ -57,13 +62,13 @@ internal static class JsonToYamlConverter
         }
     }
 
-    public static byte[] ConvertToUtf8Bytes(ReadOnlySpan<byte> utf8Json, YamlSerializerOptions? options = null)
+    public static byte[] ConvertToUtf8Bytes(ReadOnlySpan<byte> utf8Json, YamlSerializerOptions? options = null, CancellationToken cancellationToken = default)
     {
         var buffer = new PooledBufferWriter();
 
         try
         {
-            Convert(utf8Json, buffer, options);
+            Convert(utf8Json, buffer, options, cancellationToken);
 
             return buffer.WrittenSpan.ToArray();
         }
@@ -73,17 +78,18 @@ internal static class JsonToYamlConverter
         }
     }
 
-    public static void Convert(ReadOnlySpan<byte> utf8Json, IBufferWriter<byte> output, YamlSerializerOptions? options = null)
+    public static void Convert(ReadOnlySpan<byte> utf8Json, IBufferWriter<byte> output, YamlSerializerOptions? options = null, CancellationToken cancellationToken = default)
     {
         // The emitter's characters are UTF-8 encoded straight into the caller's buffers; the
         // writer's dispose performs the final flush (pending surrogate handling).
         using var textWriter = new Utf8BufferTextWriter(output);
-        Convert(utf8Json, textWriter, options);
+        Convert(utf8Json, textWriter, options, cancellationToken);
     }
 
-    public static void Convert(ReadOnlySpan<byte> utf8Json, TextWriter output, YamlSerializerOptions? options = null)
+    public static void Convert(ReadOnlySpan<byte> utf8Json, TextWriter output, YamlSerializerOptions? options = null, CancellationToken cancellationToken = default)
     {
-        var context = new EmitterContext(options);
+        if (cancellationToken.CanBeCanceled) cancellationToken.ThrowIfCancellationRequested();
+        var context = new EmitterContext(options, cancellationToken);
         var emitter = new Emitter(output, CreateEmitterSettings(options));
 
         emitter.Emit(new StreamStart());
@@ -121,6 +127,8 @@ internal static class JsonToYamlConverter
 
     private static void ConvertNode(ref Utf8JsonReader reader, IEmitter emitter, EmitterContext context)
     {
+        if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
+
         switch (reader.TokenType)
         {
             case JsonTokenType.StartObject:
@@ -130,6 +138,7 @@ internal static class JsonToYamlConverter
 
                 while (reader.Read())
                 {
+                    if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
                     if (reader.TokenType == JsonTokenType.EndObject)
                     {
                         break;
@@ -161,6 +170,7 @@ internal static class JsonToYamlConverter
 
                 while (reader.Read())
                 {
+                    if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
                     if (reader.TokenType == JsonTokenType.EndArray)
                     {
                         break;
@@ -200,6 +210,7 @@ internal static class JsonToYamlConverter
     /// </summary>
     private static void WriteKeyScalar(IEmitter emitter, string value, EmitterContext context)
     {
+        if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
         if (value == "<<"
             || value.Contains('\n')
             || value.Contains('\r')
@@ -207,7 +218,7 @@ internal static class JsonToYamlConverter
         {
             emitter.Emit(new Scalar(default, default, value, ScalarStyle.DoubleQuoted, false, true));
         }
-        else if (JsonScalarResolver.NeedsQuoting(value, context.Schema))
+        else if (JsonScalarResolver.NeedsQuoting(value, context.Schema, context.Compatibility))
         {
             emitter.Emit(new Scalar(default, default, value, ScalarStyle.SingleQuoted, false, true));
         }
@@ -219,6 +230,7 @@ internal static class JsonToYamlConverter
 
     private static void WriteScalar(IEmitter emitter, string value, EmitterContext context)
     {
+        if (context.CanBeCanceled) context.CancellationToken.ThrowIfCancellationRequested();
         if (value.Contains('\r'))
         {
             // YAML normalizes literal line breaks; escape CR characters to preserve JSON text.
@@ -237,7 +249,7 @@ internal static class JsonToYamlConverter
         {
             emitter.Emit(new Scalar(default, default, value, ScalarStyle.Literal, true, true));
         }
-        else if (JsonScalarResolver.NeedsQuoting(value, context.Schema))
+        else if (JsonScalarResolver.NeedsQuoting(value, context.Schema, context.Compatibility))
         {
             // The value could be misread as null, a boolean or a number; quote it to preserve the string.
             emitter.Emit(new Scalar(default, default, value, ScalarStyle.SingleQuoted, false, true));
@@ -266,6 +278,6 @@ internal static class JsonToYamlConverter
             }
         }
 
-        return Encoding.UTF8.GetString(reader.ValueSpan.ToArray());
+        return Encoding.UTF8.GetString(reader.ValueSpan);
     }
 }

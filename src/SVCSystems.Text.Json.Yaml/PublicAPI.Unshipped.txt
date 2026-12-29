@@ -1,0 +1,172 @@
+#nullable enable
+SVCSystems.Text.Json.Yaml.YamlSerializationException
+SVCSystems.Text.Json.Yaml.YamlSerializationException.YamlSerializationException(string! message) -> void
+SVCSystems.Text.Json.Yaml.YamlSerializationException.YamlSerializationException(string! message, System.Exception? innerException) -> void
+SVCSystems.Text.Json.Yaml.YamlSerializationException.Line.get -> long?
+SVCSystems.Text.Json.Yaml.YamlSerializationException.Column.get -> long?
+SVCSystems.Text.Json.Yaml.YamlSerializationException.EndLine.get -> long?
+SVCSystems.Text.Json.Yaml.YamlSerializationException.EndColumn.get -> long?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(string! yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(string! yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(string! yaml) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.Buffers.ReadOnlySequence<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.Buffers.ReadOnlySequence<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.IO.Stream! stream) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.JsonSerializerOptions? jsonOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.ReadOnlyMemory<byte> utf8Yaml) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.ReadOnlySpan<byte> utf8Yaml, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.ReadOnlySpan<byte> utf8Yaml, System.Text.Json.JsonSerializerOptions? jsonOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Deserialize<T>(System.ReadOnlySpan<byte> utf8Yaml) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.Buffers.ReadOnlySequence<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.Buffers.ReadOnlySequence<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.Buffers.ReadOnlySequence<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.Buffers.ReadOnlySequence<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.IO.Stream! stream) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeAsync<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Threading.Tasks.Task<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(string! yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(string! yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(string! yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(string! yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(System.Buffers.IBufferWriter<byte>! writer, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(System.Buffers.IBufferWriter<byte>! writer, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(System.IO.Stream! stream, T value, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(System.IO.Stream! stream, T value, System.Text.Json.JsonSerializerOptions? jsonOptions) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(System.IO.Stream! stream, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(System.IO.Stream! stream, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(System.IO.Stream! stream, T value) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(T value, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(T value, System.Text.Json.JsonSerializerOptions? jsonOptions) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.Serialize<T>(T value) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.Buffers.IBufferWriter<byte>! writer, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.Buffers.IBufferWriter<byte>! writer, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.Buffers.IBufferWriter<byte>! writer, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.Buffers.IBufferWriter<byte>! writer, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Text.Json.JsonSerializerOptions? jsonOptions) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Text.Json.JsonSerializerOptions? jsonOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeAsync<T>(System.IO.Stream! stream, T value) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeToUtf8Bytes<T>(T value, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> byte[]!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeToUtf8Bytes<T>(T value, System.Text.Json.JsonSerializerOptions? jsonOptions) -> byte[]!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeToUtf8Bytes<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> byte[]!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeToUtf8Bytes<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> byte[]!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeToUtf8Bytes<T>(T value) -> byte[]!
+SVCSystems.Text.Json.Yaml.YamlCompatibility
+SVCSystems.Text.Json.Yaml.YamlCompatibility.Kubernetes = 1 -> SVCSystems.Text.Json.Yaml.YamlCompatibility
+SVCSystems.Text.Json.Yaml.YamlCompatibility.Yaml12 = 0 -> SVCSystems.Text.Json.Yaml.YamlCompatibility
+SVCSystems.Text.Json.Yaml.YamlDuplicateKeyHandling
+SVCSystems.Text.Json.Yaml.YamlDuplicateKeyHandling.LastWins = 1 -> SVCSystems.Text.Json.Yaml.YamlDuplicateKeyHandling
+SVCSystems.Text.Json.Yaml.YamlDuplicateKeyHandling.Reject = 0 -> SVCSystems.Text.Json.Yaml.YamlDuplicateKeyHandling
+SVCSystems.Text.Json.Yaml.YamlScalarSchema
+SVCSystems.Text.Json.Yaml.YamlScalarSchema.Core = 0 -> SVCSystems.Text.Json.Yaml.YamlScalarSchema
+SVCSystems.Text.Json.Yaml.YamlScalarSchema.Json = 1 -> SVCSystems.Text.Json.Yaml.YamlScalarSchema
+SVCSystems.Text.Json.Yaml.YamlSerializer
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.DuplicateKeyHandling.get -> SVCSystems.Text.Json.Yaml.YamlDuplicateKeyHandling
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.DuplicateKeyHandling.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.EmitDocumentStart.get -> bool
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.EmitDocumentStart.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.IndentedSequences.get -> bool
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.IndentedSequences.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.IndentSize.get -> int
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.IndentSize.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.Compatibility.get -> SVCSystems.Text.Json.Yaml.YamlCompatibility
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.Compatibility.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.MaxSimpleKeyLength.get -> int
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.MaxSimpleKeyLength.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.NewLine.get -> string!
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.NewLine.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.ScalarSchema.get -> SVCSystems.Text.Json.Yaml.YamlScalarSchema
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.ScalarSchema.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.StringStyle.get -> SVCSystems.Text.Json.Yaml.YamlStringStyle
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.StringStyle.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.UseFlowStyle.get -> bool
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.UseFlowStyle.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.Width.get -> int
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.Width.set -> void
+SVCSystems.Text.Json.Yaml.YamlSerializerOptions.YamlSerializerOptions() -> void
+SVCSystems.Text.Json.Yaml.YamlStringStyle
+SVCSystems.Text.Json.Yaml.YamlStringStyle.Auto = 0 -> SVCSystems.Text.Json.Yaml.YamlStringStyle
+SVCSystems.Text.Json.Yaml.YamlStringStyle.DoubleQuoted = 2 -> SVCSystems.Text.Json.Yaml.YamlStringStyle
+SVCSystems.Text.Json.Yaml.YamlStringStyle.Literal = 1 -> SVCSystems.Text.Json.Yaml.YamlStringStyle
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(string! yaml) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(string! yaml, System.Text.Json.JsonSerializerOptions? jsonOptions) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeFirstDocument<T>(string! yaml) -> T?
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.JsonSerializerOptions? jsonOptions) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.Collections.Generic.IEnumerable<T>! values) -> string!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.Buffers.ReadOnlySequence<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.Buffers.ReadOnlySequence<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.IO.Stream! stream) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.JsonSerializerOptions? jsonOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.ReadOnlyMemory<byte> utf8Yaml, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocuments<T>(System.ReadOnlyMemory<byte> utf8Yaml) -> System.Collections.Generic.List<T?>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Text.Json.JsonSerializerOptions? jsonOptions) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.DeserializeDocumentsAsync<T>(System.IO.Stream! stream) -> System.Threading.Tasks.Task<System.Collections.Generic.List<T?>!>!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.Buffers.IBufferWriter<byte>! writer, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocumentsAsync<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.JsonSerializerOptions? jsonOptions, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocumentsAsync<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, SVCSystems.Text.Json.Yaml.YamlSerializerOptions? yamlOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.Buffers.IBufferWriter<byte>! writer, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.JsonSerializerOptions? jsonOptions) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocuments<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values) -> void
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocumentsAsync<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.JsonSerializerOptions? jsonOptions, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocumentsAsync<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.JsonSerializerOptions? jsonOptions) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocumentsAsync<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocumentsAsync<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! jsonTypeInfo) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocumentsAsync<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+static SVCSystems.Text.Json.Yaml.YamlSerializer.SerializeDocumentsAsync<T>(System.IO.Stream! stream, System.Collections.Generic.IEnumerable<T>! values) -> System.Threading.Tasks.Task!
