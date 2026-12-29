@@ -241,8 +241,8 @@ public partial class YamlSerializerOptionsTests
         new YamlSerializerOptions().IndentSize.ShouldBe(2);
         new YamlSerializerOptions().EmitDocumentStart.ShouldBeFalse();
         new YamlSerializerOptions().UseFlowStyle.ShouldBeFalse();
-        new YamlSerializerOptions().Width.ShouldBe(80);
-        new YamlSerializerOptions().MaxSimpleKeyLength.ShouldBe(128);
+        new YamlSerializerOptions().Width.ShouldBe(int.MaxValue);
+        new YamlSerializerOptions().MaxSimpleKeyLength.ShouldBe(1024);
         new YamlSerializerOptions().IndentedSequences.ShouldBeFalse();
         new YamlSerializerOptions().StringStyle.ShouldBe(YamlStringStyle.Auto);
     }

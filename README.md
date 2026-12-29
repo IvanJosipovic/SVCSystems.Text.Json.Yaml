@@ -128,8 +128,8 @@ public sealed class YamlSerializerOptions
     public YamlScalarSchema ScalarSchema { get; set; } = YamlScalarSchema.Core; // or Json
     public YamlCompatibility Compatibility { get; set; } = YamlCompatibility.Yaml12;
     public YamlDuplicateKeyHandling DuplicateKeyHandling { get; set; } // Reject by default
-    public int Width { get; set; } = 80;               // emitter folding width
-    public int MaxSimpleKeyLength { get; set; } = 128; // longer keys become explicit '? key' entries
+    public int Width { get; set; } = int.MaxValue;      // YamlDotNet default; effectively disables folding width
+    public int MaxSimpleKeyLength { get; set; } = 1024; // YamlDotNet default; longer keys become explicit '? key' entries
     public string NewLine { get; set; } = Environment.NewLine;
     public bool IndentedSequences { get; set; }        // indent '- ' entries under their key
     public YamlStringStyle StringStyle { get; set; }   // Auto (default), Literal, DoubleQuoted
