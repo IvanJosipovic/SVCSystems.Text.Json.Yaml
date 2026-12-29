@@ -46,6 +46,26 @@ staged in pooled buffers.
 Prefer synchronous APIs for memory-constrained large payloads. Prefer asynchronous APIs when stream
 I/O or cancellation matters.
 
+## Recent targeted runs
+
+Additional `ShortRun` observations on Windows x64, .NET 11 included the direct stream/buffer and
+Kubernetes hot paths. These figures came from one local run and should be used only to identify
+regressions or guide repeatable comparison, not as stable performance claims:
+
+| Scenario | Time | Allocated |
+|---|---:|---:|
+| Prewarmed 64 KB `IBufferWriter<byte>` sink | about 984 µs | about 130 KB |
+| Kubernetes merge with duplicate rejection | about 33 µs | about 36 KB |
+| Kubernetes merge with `LastWins` | about 35 µs | about 37 KB |
+| 100-document serialization to string | comparable CPU to stream | about 561 KB |
+| 100-document serialization to stream | comparable CPU to string | about 495 KB |
+
+The direct stream benchmark avoids the transient per-document byte iteration used by the older
+string-aggregation path. CPU parity means neither API was consistently faster in this ShortRun;
+the reproducible signal was lower allocation for streaming. Cold and prewarmed sinks should always
+be compared separately because growing the destination buffer dominates a cold-run allocation
+result. Re-run on each target runtime/OS before making release-performance decisions.
+
 ## Known performance limitation
 
 A single very large scalar incurs extra deserialization allocations inside YamlDotNet's scanner
