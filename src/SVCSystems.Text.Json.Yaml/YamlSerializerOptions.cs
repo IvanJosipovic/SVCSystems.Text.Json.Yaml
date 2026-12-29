@@ -20,10 +20,10 @@ public sealed class YamlSerializerOptions
     internal const int DefaultIndentSize = 2;
 
     /// <summary>The default preferred line width of the emitter.</summary>
-    internal const int DefaultWidth = 80;
+    internal const int DefaultWidth = int.MaxValue;
 
     /// <summary>The default maximum length of a simple (single line) mapping key.</summary>
-    internal const int DefaultMaxSimpleKeyLength = 128;
+    internal const int DefaultMaxSimpleKeyLength = 1024;
 
     private int _indentation = DefaultIndentSize;
     private YamlScalarSchema _scalarSchema = YamlScalarSchema.Core;
@@ -122,7 +122,7 @@ public sealed class YamlSerializerOptions
 
     /// <summary>
     /// Gets or sets the preferred line width in characters before the emitter folds long
-    /// scalars. Must be at least 1. The default is 80.
+    /// scalars. Must be at least 1. The default is <see cref="int.MaxValue"/>, matching YamlDotNet.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is less than 1.</exception>
     public int Width
@@ -142,7 +142,7 @@ public sealed class YamlSerializerOptions
     /// <summary>
     /// Gets or sets the maximum length of a mapping key that may be written as a simple (single
     /// line) key; longer keys are written as explicit <c>? key</c> entries. Must be at least 1.
-    /// The default is 128.
+    /// The default is 1024, matching YamlDotNet.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is less than 1.</exception>
     public int MaxSimpleKeyLength
